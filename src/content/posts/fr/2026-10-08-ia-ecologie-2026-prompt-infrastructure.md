@@ -3,6 +3,7 @@ title: "IA et écologie en 2026 : le prompt est léger, l'infrastructure est lou
 subtitle: "Un prompt consomme 0,24 Wh. Les data centers, eux, pourraient consommer autant que le Japon en 2030. Les chiffres d'octobre 2026, sans catastrophisme ni greenwashing."
 description: "Un prompt consomme 0,24 Wh, mais les data centers doubleront leur électricité et leur eau d'ici 2030. Les chiffres 2026 et ce que les devs peuvent faire."
 date: 2026-10-08T00:30:00.000Z
+lastUpdated: 2026-12-08
 lang: fr
 translationKey: "ai-ecology-2026"
 slug: "ia-ecologie-2026-prompt-infrastructure"
@@ -109,6 +110,8 @@ Et l'usage change de nature. Un long prompt de raisonnement avancé peut dépass
 
 C'est là que le discours « le coût par token baisse » devient trompeur. Le coût par token baisse, oui. Mais le nombre de tokens par tâche explose. Je le vois au quotidien en travaillant sur une plateforme agentique : le chiffre que je suis, c'est le coût d'une tâche terminée. Un prompt isolé ne dit presque rien. J'avais fait le même constat sur [la facture de Claude Code](/fr/claude-code-facturation-couts/), où c'est la session entière qui coûte.
 
+**Mise à jour, décembre 2026.** SOMA AI publie désormais un indice mensuel qui chiffre justement une tâche plutôt qu'un prompt ([source](https://somaai.earth/ai-footprint/llm-les-plus-frugaux)). Pour une étape d'agent de code (20 000 tokens en entrée, 1 500 en sortie), 1 000 étapes coûtent 2,75 $ et environ 138 g de CO2e avec Claude Haiku 5.5, 55 $ et 465 g avec Sonnet 5.5, 110 $ et 1,8 kg avec Opus 5.5. Quarante fois le prix et treize fois le carbone, pour la même étape. Deux précautions : le carbone est une estimation par classe de modèle, pas une mesure, et le calcul exclut le cache et les tokens de raisonnement. Or une vraie tâche d'agent, c'est des dizaines d'étapes, largement servies par le cache. L'ordre de grandeur reste parlant : le choix du modèle pèse plus que la longueur du prompt.
+
 ## Alors, fardeau écologique : vrai ou faux ?
 
 **Les deux, selon l'échelle où l'on se place.**
@@ -151,3 +154,4 @@ Un prompt ne pèse rien. Une architecture agentique mal dimensionnée, déployé
 - [Joint Effect : AI e-waste](https://jointings.org/eng/?p=1436)
 - [École Canada : AI environmental effects](https://ecolecanada.gc.ca/tools/articles/ai-environmental-effects-eng.aspx)
 - [Banque des Territoires : IA frugale et référentiel AFNOR](https://www.banquedesterritoires.fr/12-territoires-selectionnes-pour-concevoir-lia-frugale-au-service-de-la-transition-ecologique)
+- [SOMA AI : Les LLM les plus frugaux, coût et carbone par tâche (décembre 2026)](https://somaai.earth/ai-footprint/llm-les-plus-frugaux)

@@ -3,6 +3,7 @@ title: "AI and ecology in 2026: the prompt is light, the infrastructure is heavy
 subtitle: "A prompt uses 0.24 Wh. Data centers could use as much electricity as Japan by 2030. The October 2026 numbers, without doom or greenwashing."
 description: "A prompt uses 0.24 Wh, yet data centers will double their electricity and water use by 2030. The October 2026 numbers, and what developers can do."
 date: 2026-10-08T00:30:00.000Z
+lastUpdated: 2026-12-08
 lang: en
 translationKey: "ai-ecology-2026"
 slug: "ai-ecology-2026-prompt-infrastructure-en"
@@ -109,6 +110,8 @@ And usage is changing shape. A long advanced reasoning prompt can exceed 33 Wh, 
 
 This is where the "cost per token is falling" line becomes misleading. Cost per token is falling, yes. But the number of tokens per task is exploding. I see it every day working on an agentic platform: the number I track is the cost of a finished task. A single prompt tells you almost nothing. I reached the same conclusion with [the Claude Code bill](/en/claude-code-billing-costs-en/), where the whole session is what costs money.
 
+**Update, December 2026.** SOMA AI now publishes a monthly index that prices a task rather than a prompt ([source](https://somaai.earth/ai-footprint/llm-les-plus-frugaux)). For one coding-agent step (20,000 input tokens, 1,500 output), 1,000 steps cost $2.75 and about 138 g CO2e with Claude Haiku 5.5, $55 and 465 g with Sonnet 5.5, $110 and 1.8 kg with Opus 5.5. Forty times the price and thirteen times the carbon, for the same step. Two caveats: the carbon figure is an estimate per model class, not a measurement, and the calculation leaves out caching and reasoning tokens. A real agent task is dozens of steps, largely served from cache. The order of magnitude still speaks for itself: the choice of model weighs more than the length of the prompt.
+
 ## So, environmental burden: true or false?
 
 **Both, depending on the scale you look at.**
@@ -151,3 +154,4 @@ A prompt weighs nothing. A poorly sized agentic architecture, deployed to thousa
 - [Joint Effect: AI e-waste](https://jointings.org/eng/?p=1436)
 - [École Canada: AI environmental effects](https://ecolecanada.gc.ca/tools/articles/ai-environmental-effects-eng.aspx)
 - [Banque des Territoires: frugal AI and the AFNOR framework](https://www.banquedesterritoires.fr/12-territoires-selectionnes-pour-concevoir-lia-frugale-au-service-de-la-transition-ecologique)
+- [SOMA AI: Most frugal LLMs, cost and carbon per task (December 2026)](https://somaai.earth/ai-footprint/llm-les-plus-frugaux)
