@@ -1,5 +1,5 @@
 import { drive, easeOutCubic, lerp, range, smoothstep } from './engine';
-import type { Mesh } from './mesh';
+import type { MeshState } from './mesh';
 
 // Beats, as windows of the hero's pinned progress:
 // 0.02–0.12  eyebrow, subtitle and buttons step back
@@ -20,7 +20,7 @@ const LAYERS: [number, number, number, number, number][] = [
   [8, 13, 1.32, 1, 0], // the accent word: nearest, down-right
 ];
 
-export function setupHero(section: HTMLElement, mesh: Mesh | null) {
+export function setupHero(section: HTMLElement, mesh: MeshState) {
   const words = [...section.querySelectorAll<HTMLElement>('.hs-w')];
   const echoes = [...section.querySelectorAll<HTMLElement>('.hs-echo')];
   const fades = [...section.querySelectorAll<HTMLElement>('.hs-hero__fade')];
@@ -85,7 +85,7 @@ export function setupHero(section: HTMLElement, mesh: Mesh | null) {
     // WebGL canvas composited as a white band in Chromium's software renderer.
     const dark = smoothstep(range(p, 0.78, 0.88));
     if (bg) bg.style.opacity = String(1 - dark);
-    if (mesh) mesh.paused = dark > 0.999;
+    mesh.paused = dark > 0.999;
 
     const exit = smoothstep(range(p, 0.88, 1));
     if (inner) inner.style.transform = `translate3d(0, ${-exit * 16}vh, 0)`;
@@ -93,9 +93,7 @@ export function setupHero(section: HTMLElement, mesh: Mesh | null) {
     if (hint) hint.style.opacity = String(1 - range(p, 0, 0.06));
     if (bar) bar.style.transform = `scaleX(${p.toFixed(4)})`;
 
-    if (mesh) {
-      mesh.scroll = p;
-      mesh.energy = split;
-    }
+    mesh.scroll = p;
+    mesh.energy = split;
   });
 }

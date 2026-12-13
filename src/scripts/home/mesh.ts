@@ -3,8 +3,8 @@
 // there are no edges anywhere. One low-frequency warp keeps the shapes organic. The pointer adds
 // a pale pool of its own. Draws from the page's single loop, and only while on screen.
 //
-// GLSL 1.00 so the same shader runs on a WebGL2 or a WebGL1 context. Without either, the canvas
-// stays hidden and the CSS gradient underneath it is the fallback.
+// GLSL 1.00 so the same shader runs on a WebGL2 or a WebGL1 context. Without either, or with
+// reduced motion (never created then), the canvas stays hidden and the CSS gradient under it shows.
 
 import { onFrame, watchVisible } from './engine';
 
@@ -93,8 +93,17 @@ void main() {
 const UNIFORMS = ['uRes', 'uTime', 'uMouse', 'uHover', 'uScroll', 'uEnergy', 'uIntro', 'uGain', 'uCenterDark'] as const;
 type U = (typeof UNIFORMS)[number];
 
+/** Written by the scroll sections, read by the mesh on every frame. Exists before the mesh does. */
+export interface MeshState {
+  scroll: number;
+  energy: number;
+  /** Fully hidden by the page (on screen but faded out): skip drawing. */
+  paused: boolean;
+}
+export const meshState = (): MeshState => ({ scroll: 0, energy: 0, paused: false });
+
 export interface MeshOptions {
-  reduced: boolean;
+  state: MeshState;
   /** Overall brightness. */
   gain?: number;
   /** 1 keeps a dark pool in the middle for text, 0 lets the light fill the panel. */
@@ -114,16 +123,6 @@ export class Mesh {
   private started = -1;
   private time = Math.random() * 40;
   private mouse = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, hover: 0, thover: 0 };
-  scroll = 0;
-  energy = 0;
-  private _paused = false;
-
-  /** Stop drawing while fully hidden by the page (on screen, but faded out). */
-  set paused(v: boolean) {
-    if (v === this._paused) return;
-    this._paused = v;
-    this.sync();
-  }
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -139,7 +138,7 @@ export class Mesh {
       this.ro.observe(canvas);
     }
     const area = opts.pointerArea;
-    if (area && this.program && matchMedia('(hover: hover) and (pointer: fine)').matches && !opts.reduced) {
+    if (area && this.program && matchMedia('(hover: hover) and (pointer: fine)').matches) {
       area.addEventListener('pointermove', (e) => this.pointer(e.clientX, e.clientY, true), { passive: true });
       area.addEventListener('pointerleave', () => (this.mouse.thover = 0), { passive: true });
     }
@@ -214,23 +213,19 @@ export class Mesh {
       this.canvas.width = w;
       this.canvas.height = h;
     }
-    if (this.opts.reduced && this.visible) this.draw(0);
   }
 
-  /** Subscribe to the page loop only while visible (and animated). */
+  /** Subscribe to the page loop only while visible. */
   private sync() {
-    const run = this.visible && !this._paused && !!this.program && !this.opts.reduced;
+    const run = this.visible && !!this.program;
     if (run && !this.stopFrame) this.stopFrame = onFrame((_t, dt) => this.draw(dt));
     else if (!run && this.stopFrame) {
       this.stopFrame();
       this.stopFrame = null;
     }
-    // Reduced motion: one still frame, fully lit, no drift.
-    if (this.opts.reduced && this.visible && this.program) this.draw(0);
   }
 
   private intro() {
-    if (this.opts.reduced) return 1;
     if (this.started < 0) return 0;
     const k = Math.min(1, (performance.now() - this.started) / 1400);
     return 1 - (1 - k) ** 3;
@@ -238,7 +233,8 @@ export class Mesh {
 
   private draw(dt: number) {
     const gl = this.gl;
-    if (!gl || !this.program) return;
+    const s = this.opts.state;
+    if (!gl || !this.program || s.paused) return;
     if (this.started < 0) {
       this.started = performance.now();
       this.canvas.classList.add('is-on');
@@ -257,8 +253,8 @@ export class Mesh {
     gl.uniform1f(u.uTime, this.time);
     gl.uniform2f(u.uMouse, m.x, m.y);
     gl.uniform1f(u.uHover, m.hover);
-    gl.uniform1f(u.uScroll, this.scroll);
-    gl.uniform1f(u.uEnergy, this.energy);
+    gl.uniform1f(u.uScroll, s.scroll);
+    gl.uniform1f(u.uEnergy, s.energy);
     gl.uniform1f(u.uIntro, this.intro());
     gl.uniform1f(u.uGain, this.opts.gain ?? 1);
     gl.uniform1f(u.uCenterDark, this.opts.centerDark ?? 1);

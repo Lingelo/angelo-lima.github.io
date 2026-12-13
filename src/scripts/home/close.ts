@@ -1,5 +1,5 @@
 import { drive, easeOutCubic, lerp, range } from './engine';
-import type { Mesh } from './mesh';
+import type { MeshState } from './mesh';
 
 /**
  * Sizes a one-line word to the full width of its container by measurement, not vw:
@@ -48,7 +48,7 @@ export function setupCopy(root: ParentNode) {
 // Beats, as the section passes through the screen (it is not pinned):
 // 0.00–0.30  the panel opens out from an inset
 // 0.10–0.42  the giant word's letters rise one after another
-export function setupClose(section: HTMLElement, mesh: Mesh | null) {
+export function setupClose(section: HTMLElement, mesh: MeshState) {
   const panel = section.querySelector<HTMLElement>('.hs-panel');
   const letters = [...section.querySelectorAll<HTMLElement>('.hs-ch')];
   const n = letters.length;
@@ -65,10 +65,8 @@ export function setupClose(section: HTMLElement, mesh: Mesh | null) {
         l.style.opacity = String(k);
         l.style.transform = k > 0.999 ? 'none' : `translate3d(0, ${((1 - k) * 0.5).toFixed(3)}em, 0)`;
       });
-      if (mesh) {
-        mesh.energy = open;
-        mesh.scroll = p * 0.5;
-      }
+      mesh.energy = open;
+      mesh.scroll = p * 0.5;
     },
     { mode: 'pass' },
   );
