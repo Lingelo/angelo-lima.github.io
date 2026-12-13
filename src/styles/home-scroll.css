@@ -114,6 +114,13 @@
   position: absolute;
   inset: 0;
   z-index: -1;
+  background: #100f0e;
+}
+.hs-hero__bg::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.6s var(--hs-ease);
   /* Fallback when WebGL is missing: the same pools, as CSS. */
   background:
     radial-gradient(ellipse 45% 40% at 82% 18%, rgba(242, 202, 80, 0.34), transparent 70%),
@@ -141,6 +148,12 @@
   background:
     radial-gradient(ellipse 62% 52% at 50% 50%, rgba(10, 10, 10, 0.62), rgba(10, 10, 10, 0) 72%),
     linear-gradient(to bottom, rgba(19, 19, 19, 0.5), rgba(19, 19, 19, 0) 26%, rgba(19, 19, 19, 0) 72%, rgba(19, 19, 19, 0.75));
+  transition: opacity 0.6s var(--hs-ease);
+}
+/* First paint on the flat ground, gradients one frame later (set by the inline script). */
+.hs-js:not(.hs-painted) .hs-hero__bg::before,
+.hs-js:not(.hs-painted) .hs-veil {
+  opacity: 0;
 }
 
 .hs-hero__inner {

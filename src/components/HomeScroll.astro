@@ -37,14 +37,14 @@ const accentWord = titleWords[accentIndex];
 
 const C = en
   ? {
-      eyebrow: 'Staff engineer · AI engineer · since 2013',
+      eyebrow: 'Developer since 2013 · staff engineer · AI engineer',
       sub: "I've been coding with AI agents since they first showed up. I write about what that really changes in the job, and sometimes about what made me want to do it.",
       promise: ["I've been coding with AI agents", 'since they first showed up.'],
       promiseEm: 'agents',
       readLatest: 'Read the latest essay',
       all: 'All articles',
       scroll: 'Scroll',
-      lockup: `${posts.length} articles · ${themes.length} themes · since 2013`,
+      lockup: `${posts.length} articles · ${themes.length} themes · since ${firstYear}`,
       themesTitle: "What you'll find on this blog",
       theme: 'Theme',
       articles: 'articles',
@@ -63,14 +63,14 @@ const C = en
       email: 'Email',
     }
   : {
-      eyebrow: 'Staff engineer · AI engineer · depuis 2013',
+      eyebrow: 'Développeur depuis 2013 · staff engineer · AI engineer',
       sub: "Je code avec des agents IA depuis qu'ils existent. J'écris sur ce que ça change vraiment dans le métier, et parfois sur ce qui m'a donné envie de le faire.",
       promise: ['Je code avec des agents IA', "depuis qu'ils existent."],
       promiseEm: 'agents',
       readLatest: 'Lire le dernier article',
       all: 'Tous les articles',
       scroll: 'Défiler',
-      lockup: `${posts.length} articles · ${themes.length} thèmes · depuis 2013`,
+      lockup: `${posts.length} articles · ${themes.length} thèmes · depuis ${firstYear}`,
       themesTitle: 'Ce que vous trouverez sur ce blog',
       theme: 'Thème',
       articles: 'articles',
@@ -117,14 +117,39 @@ const dLegs = legsOf(dNodes, false);
 const mLegs = legsOf(mNodes, true);
 const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
 ---
+<!-- The title's accent word is the only above-the-fold text in Playfair italic: fetched late,
+     its swap shifted the hero (CLS 0.014 → 0.0005 once preloaded). Preload is body-ok. -->
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/fonts/nuFkD-vYSZviVYUb_rj3ij__anPXDTnogkk7yRZrPA.woff2" />
 <script is:inline>
   // Before first paint: pick the animated layout only when motion is welcome, and size the pins
   // to sit under the sticky nav. If the page script never starts, fall back to the static layout.
+  // The hero's large gradients join one frame after the first paint, so the title is never
+  // waiting on their rasterisation (measured: +76 ms LCP on desktop when painted together).
   (function () {
     var d = document.documentElement;
+    d.classList.add('hs-js');
+    var painted = function () {
+      d.classList.add('hs-painted');
+    };
+    try {
+      // The paint entry arrives once the first frame is on screen; rAF alone can run before it.
+      new PerformanceObserver(function (list, obs) {
+        if (list.getEntriesByName('first-contentful-paint').length) {
+          obs.disconnect();
+          setTimeout(painted, 0);
+        }
+      }).observe({ type: 'paint', buffered: true });
+    } catch (e) {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(painted);
+      });
+    }
+    setTimeout(painted, 1500); // never leave the hero without its light
     var nav = document.querySelector('.site-nav');
     if (nav) d.style.setProperty('--hs-nav-h', nav.offsetHeight + 'px');
-    if (window.matchMedia && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // Pinned scenes need room: a phone held sideways (~390 px tall) gets the static page.
+    // Decided once, at load; rotating afterwards keeps the layout it started with.
+    if (window.matchMedia && !matchMedia('(prefers-reduced-motion: reduce)').matches && window.innerHeight >= 540) {
       d.classList.add('hs-motion');
       setTimeout(function () {
         if (!d.classList.contains('hs-live')) d.classList.remove('hs-motion');
@@ -327,7 +352,7 @@ const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
           <a class="hs-mono hs-panel__addr" href={mailto}>{SITE.email}</a>
           <button type="button" class="hs-copy" data-copy={SITE.email} data-done={t.copiedCode} hidden>{t.copyCode}</button>
         </div>
-        <a class="hs-giant" href={mailto} aria-label={C.giantLabel}>
+        <a class="hs-giant" href={mailto} aria-label={`${C.giant} ${C.giantLabel}`}>
           <span class="hs-giant__fit" aria-hidden="true">{[...C.giant].map((ch) => <span class="hs-ch">{ch}</span>)}</span>
         </a>
         <div class="hs-panel__foot">
