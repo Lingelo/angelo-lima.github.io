@@ -101,6 +101,20 @@ export function setupReel(section: HTMLElement) {
     stop = () => track.removeEventListener('scroll', onScroll);
   };
 
+  // Thumbnails are lazy so they never compete with the hero; once the reel is a screen away,
+  // load them all, otherwise cards waiting off to the right would pop in as they slide past.
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        imgs.forEach((img) => img instanceof HTMLImageElement && (img.loading = 'eager'));
+        io.disconnect();
+      },
+      { rootMargin: '100% 0px' },
+    );
+    io.observe(section);
+  }
+
   const start = () => {
     stop();
     reset();

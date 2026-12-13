@@ -248,7 +248,7 @@ const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
               <a href={postUrl(post)} class="hs-card__link">
                 <div class:list={['hs-card__frame', { 'is-type': !img }]}>
                   {img ? (
-                    <img src={img} alt="" width="1200" height="675" loading={i < 2 ? 'eager' : 'lazy'} decoding="async" />
+                    <img src={img} alt="" width="1200" height="675" loading="lazy" decoding="async" />
                   ) : (
                     <span class="hs-card__type" aria-hidden="true">{post.data.tags[0] ?? post.data.title.split(' ')[0]}</span>
                   )}
