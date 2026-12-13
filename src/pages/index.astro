@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Home from '../components/Home.astro';
+import HomeScroll from '../components/HomeScroll.astro';
 import { SITE } from '../site';
 import { getPosts } from '../lib/posts';
 
@@ -20,5 +20,5 @@ const posts = await getPosts('fr');
     { hreflang: 'en', href: '/en/' },
   ]}
 >
-  <Home lang="fr" posts={posts} currentPage={1} />
+  <HomeScroll lang="fr" posts={posts} />
 </BaseLayout>

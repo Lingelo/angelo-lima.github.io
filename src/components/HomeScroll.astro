@@ -1,0 +1,347 @@
+---
+// Home page (page 1, FR and EN): four scroll-driven moments, then the full article list.
+//   1. Pinned hero: the title splits into layers over a WebGL gradient, then recomposes.
+//   2. The blog's themes, computed from real tags, joined by a path that draws itself.
+//   3. A sideways reel of the latest articles (the same posts the old page 1 listed).
+//   4. A closing contact panel of moving light.
+// Everything is server-rendered HTML; the script only moves it. Without JavaScript, or with
+// prefers-reduced-motion, the CSS default is a complete static layout (see the .hs-motion rules).
+import { SITE, I18N, type Lang } from '../site';
+import { postUrl, formatDate, type Post } from '../lib/posts';
+import { getThemes } from '../lib/themes';
+import Pagination from './Pagination.astro';
+import '../styles/home-scroll.css';
+
+interface Props {
+  lang: Lang;
+  posts: Post[]; // all published posts of this language, newest first
+}
+const { lang, posts } = Astro.props as Props;
+const t = I18N[lang];
+const en = lang === 'en';
+
+const themes = await getThemes(lang);
+// The old page 1 showed the featured post plus one page of the list: keep exactly that set.
+const reelPosts = posts.slice(0, 1 + SITE.postsPerPage);
+const totalPages = Math.max(1, Math.ceil((posts.length - 1) / SITE.postsPerPage));
+const firstYear = posts.at(-1)?.data.date.getUTCFullYear();
+const latest = posts[0];
+const allId = en ? 'all-articles' : 'tous-les-articles';
+const mailto = `mailto:${SITE.email}`;
+
+// Hero title: same text content as before ("Angélo Lima — Développeur augmenté"), split into
+// words so each can move on its own. The dash stays in the DOM for screen readers and SEO.
+const titleWords = en ? ['Angélo', 'Lima', 'AI-Augmented', 'Developer'] : ['Angélo', 'Lima', 'Développeur', 'augmenté'];
+const accentIndex = en ? 2 : 3;
+const accentWord = titleWords[accentIndex];
+
+const C = en
+  ? {
+      eyebrow: 'Staff engineer · AI engineer · since 2013',
+      sub: "I've been coding with AI agents since they first showed up. I write about what that really changes in the job, and sometimes about what made me want to do it.",
+      promise: ["I've been coding with AI agents", 'since they first showed up.'],
+      promiseEm: 'agents',
+      readLatest: 'Read the latest essay',
+      all: 'All articles',
+      scroll: 'Scroll',
+      lockup: `${posts.length} articles · ${themes.length} themes · since 2013`,
+      themesTitle: "What you'll find on this blog",
+      theme: 'Theme',
+      articles: 'articles',
+      seeArticles: 'See the articles',
+      allText: `${posts.length} articles published since ${firstYear}.`,
+      older: 'Older articles →',
+      contact: 'Contact',
+      closeTitle: ['Talk tech, or about a ', 'project', '.'],
+      closeLede: 'Email me or reach out on LinkedIn.',
+      writeEmail: 'Send an email ↗',
+      giant: 'write to me.',
+      giantLabel: 'Email Angélo Lima',
+      elsewhere: 'Elsewhere',
+      read: 'Read',
+      top: 'Back to top ↑',
+      email: 'Email',
+    }
+  : {
+      eyebrow: 'Staff engineer · AI engineer · depuis 2013',
+      sub: "Je code avec des agents IA depuis qu'ils existent. J'écris sur ce que ça change vraiment dans le métier, et parfois sur ce qui m'a donné envie de le faire.",
+      promise: ['Je code avec des agents IA', "depuis qu'ils existent."],
+      promiseEm: 'agents',
+      readLatest: 'Lire le dernier article',
+      all: 'Tous les articles',
+      scroll: 'Défiler',
+      lockup: `${posts.length} articles · ${themes.length} thèmes · depuis 2013`,
+      themesTitle: 'Ce que vous trouverez sur ce blog',
+      theme: 'Thème',
+      articles: 'articles',
+      seeArticles: 'Voir les articles',
+      allText: `${posts.length} articles publiés depuis ${firstYear}.`,
+      older: 'Articles plus anciens →',
+      contact: 'Contact',
+      closeTitle: ["Parler technique, ou d'une ", 'mission', '.'],
+      closeLede: 'Écris-moi par mail ou sur LinkedIn.',
+      writeEmail: 'Écrire un e-mail ↗',
+      giant: 'écris-moi.',
+      giantLabel: 'Écrire à Angélo Lima par e-mail',
+      elsewhere: 'Ailleurs',
+      read: 'Lire',
+      top: 'Haut de page ↑',
+      email: 'E-mail',
+    };
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+// ---- Theme map geometry (computed at build time from the node count) ----
+const N = themes.length;
+// Desktop: a serpentine left to right.
+const DW = 1200;
+const DH = 560;
+const YS = [390, 170, 360, 140, 400, 190, 330, 150];
+const dNodes = themes.map((_, i) => ({ x: N > 1 ? 90 + (i * (DW - 180)) / (N - 1) : DW / 2, y: YS[i % YS.length] }));
+// Phone: a zigzag top to bottom.
+const MW = 360;
+const STEP = 150;
+const MH = Math.max(1, N) * STEP;
+const mNodes = themes.map((_, i) => ({ x: i % 2 ? 268 : 92, y: STEP / 2 + i * STEP }));
+const legsOf = (nodes: { x: number; y: number }[], vertical: boolean) =>
+  nodes.slice(1).map((b, i) => {
+    const a = nodes[i];
+    if (vertical) {
+      const dy = (b.y - a.y) / 2;
+      return `M${a.x} ${a.y} C${a.x} ${a.y + dy} ${b.x} ${b.y - dy} ${b.x} ${b.y}`;
+    }
+    const dx = (b.x - a.x) / 2;
+    return `M${a.x} ${a.y} C${a.x + dx} ${a.y} ${b.x - dx} ${b.y} ${b.x} ${b.y}`;
+  });
+const dLegs = legsOf(dNodes, false);
+const mLegs = legsOf(mNodes, true);
+const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
+---
+<script is:inline>
+  // Before first paint: pick the animated layout only when motion is welcome, and size the pins
+  // to sit under the sticky nav. If the page script never starts, fall back to the static layout.
+  (function () {
+    var d = document.documentElement;
+    var nav = document.querySelector('.site-nav');
+    if (nav) d.style.setProperty('--hs-nav-h', nav.offsetHeight + 'px');
+    if (window.matchMedia && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      d.classList.add('hs-motion');
+      setTimeout(function () {
+        if (!d.classList.contains('hs-live')) d.classList.remove('hs-motion');
+      }, 6000);
+    }
+  })();
+</script>
+
+<div class="hs-root" data-lang={lang}>
+  <!-- 1 · Hero -->
+  <section class="hs-stage hs-hero" data-stage="hero" aria-labelledby="hs-title">
+    <div class="hs-pin hs-hero__pin">
+      <div class="hs-hero__bg" aria-hidden="true">
+        <canvas class="hs-gl" data-gl="hero"></canvas>
+        <div class="hs-veil"></div>
+      </div>
+
+      <div class="hs-echoes" aria-hidden="true">
+        {[1, 2, 3].map((k) => <span class="hs-echo" style={`--k:${k}`}>{accentWord}</span>)}
+      </div>
+
+      <div class="hs-hero__inner">
+        <p class="hs-eyebrow hs-hero__fade">{C.eyebrow}</p>
+        <h1 id="hs-title" class="hs-title"><span class="hs-line"><span class="hs-w">{titleWords[0]}</span> <span class="hs-w">{titleWords[1]}</span></span><span class="hs-sr"> — </span><span class="hs-line"><span class:list={['hs-w', { 'hs-accent': accentIndex === 2 }]}>{titleWords[2]}</span> <span class:list={['hs-w', { 'hs-accent': accentIndex === 3 }]}>{titleWords[3]}</span></span></h1>
+        <p class="hs-hero__sub hs-hero__fade">{C.sub}</p>
+        <div class="hs-hero__cta hs-hero__fade">
+          {latest && <a class="hs-pill" href={postUrl(latest)}>{C.readLatest}</a>}
+          <a class="hs-pill hs-pill--ghost" href={`#${allId}`}>{C.all}</a>
+        </div>
+      </div>
+
+      <p class="hs-promise" aria-hidden="true">
+        {C.promise.map((line) => (
+          <span class="hs-pl">
+            {line.split(' ').map((w) => (
+              <span class:list={['hs-pw', { 'hs-serif': w === C.promiseEm }]}>{w} </span>
+            ))}
+          </span>
+        ))}
+      </p>
+      <p class="hs-lockup" aria-hidden="true">{C.lockup}</p>
+
+      <div class="hs-hud" aria-hidden="true">
+        <span class="hs-hud__hint">{C.scroll} ↓</span>
+        <span class="hs-hud__bar"><i></i></span>
+        <span class="hs-hud__n">01 / 04</span>
+      </div>
+      <div class="hs-apron" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <!-- 2 · Themes -->
+  {N > 0 && (
+    <section
+      class="hs-stage hs-themes"
+      data-stage="themes"
+      aria-labelledby="hs-themes-title"
+      style={`--n:${N}`}
+      data-descs={themes.map((th) => th.subtitle).join('\u001f')}
+    >
+      <div class="hs-pin hs-themes__pin">
+        <header class="hs-themes__head">
+          <div>
+            <p class="hs-eyebrow">{t.topics}</p>
+            <h2 id="hs-themes-title" class="hs-h2">{C.themesTitle}</h2>
+          </div>
+          <div class="hs-now" aria-hidden="true">
+            <p class="hs-mono hs-now__idx">{C.theme} <b>01</b> / {pad(N)}</p>
+            <p class="hs-now__line"><strong class="hs-now__count">{themes[0].count}</strong> <span class="hs-now__unit">{C.articles}</span></p>
+            <p class="hs-now__name">{themes[0].tag}</p>
+            <p class="hs-now__desc">{themes[0].subtitle}</p>
+          </div>
+        </header>
+
+        <div class="hs-map">
+          <svg class="hs-map__svg hs-map__svg--d" viewBox={`0 0 ${DW} ${DH}`} aria-hidden="true" focusable="false">
+            <g class="hs-map__ghost">{dLegs.map((d) => <path d={d} />)}</g>
+            <g class="hs-map__legs">{dLegs.map((d) => <path d={d} pathLength="1" />)}</g>
+            <g class="hs-map__rider" transform={`translate(${dNodes[0].x} ${dNodes[0].y})`}><circle r="16" class="halo" /><circle r="5" class="core" /></g>
+          </svg>
+          <svg class="hs-map__svg hs-map__svg--m" viewBox={`0 0 ${MW} ${MH}`} aria-hidden="true" focusable="false">
+            <g class="hs-map__ghost">{mLegs.map((d) => <path d={d} />)}</g>
+            <g class="hs-map__legs">{mLegs.map((d) => <path d={d} pathLength="1" />)}</g>
+            <g class="hs-map__rider" transform={`translate(${mNodes[0].x} ${mNodes[0].y})`}><circle r="14" class="halo" /><circle r="4.5" class="core" /></g>
+          </svg>
+
+          <ol class="hs-nodes">
+            {themes.map((th, i) => (
+              <li
+                class:list={['hs-node', dNodes[i].y < DH / 2 ? 'is-up' : 'is-down', mNodes[i].x < MW / 2 ? 'is-left' : 'is-right']}
+                style={`--x:${pct(dNodes[i].x, DW)};--y:${pct(dNodes[i].y, DH)};--mx:${pct(mNodes[i].x, MW)};--my:${pct(mNodes[i].y, MH)}`}
+              >
+                <a href={th.url}>
+                  <span class="hs-node__dot" aria-hidden="true"></span>
+                  <span class="hs-node__text">
+                    <span class="hs-node__name">{th.tag}</span>
+                    <span class="hs-node__count">{th.count} {C.articles}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <!-- 3 · Latest articles -->
+  <section id="recent" class="hs-stage hs-reel" data-stage="reel" aria-labelledby="hs-reel-title" style={`--n:${reelPosts.length + 1}`}>
+    <div class="hs-pin hs-reel__pin">
+      <div class="hs-reel__intro">
+        <p class="hs-eyebrow">{reelPosts.length} {C.articles}</p>
+        <h2 id="hs-reel-title" class="hs-h2">{t.recent}</h2>
+        <p class="hs-reel__count hs-mono" aria-hidden="true"><span class="hs-reel__now">01</span> / {pad(reelPosts.length)} <span class="hs-bar"><i></i></span></p>
+      </div>
+      <ol class="hs-reel__track">
+        {reelPosts.map((post, i) => {
+          const img = post.data.thumbnail ?? post.data.cover;
+          return (
+            <li class="hs-card">
+              <a href={postUrl(post)} class="hs-card__link">
+                <div class:list={['hs-card__frame', { 'is-type': !img }]}>
+                  {img ? (
+                    <img src={img} alt="" width="1200" height="675" loading={i < 2 ? 'eager' : 'lazy'} decoding="async" />
+                  ) : (
+                    <span class="hs-card__type" aria-hidden="true">{post.data.tags[0] ?? post.data.title.split(' ')[0]}</span>
+                  )}
+                </div>
+                <p class="hs-card__meta hs-mono">
+                  <span class="hs-card__n">{pad(i + 1)}</span>
+                  {post.data.tags[0] && <span>{post.data.tags[0]}</span>}
+                  <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date, lang)}</time>
+                </p>
+                <h3 class="hs-card__title">{post.data.title}</h3>
+              </a>
+            </li>
+          );
+        })}
+        <li class="hs-card hs-card--all">
+          <a href={`#${allId}`} class="hs-card__link">
+            <span class="hs-card__all">{C.all}</span>
+            <span class="hs-mono">{posts.length} {C.articles} →</span>
+          </a>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- All articles: the existing pagination stays the way to the archive -->
+  <section id={allId} class="hs-all" aria-labelledby="hs-all-title">
+    <div class="hs-all__inner">
+      <p class="hs-eyebrow">{t.archive}</p>
+      <h2 id="hs-all-title" class="hs-h2">{C.all}</h2>
+      <p class="hs-all__text">{C.allText}</p>
+      <div class="hs-all__links">
+        {totalPages > 1 && <a class="hs-pill" href={(en ? '/en/page/2/' : '/page/2/') + '#recent'}>{C.older}</a>}
+        <a class="hs-pill hs-pill--ghost" href={en ? '/en/tags/' : '/tags/'}>{t.viewAll}</a>
+      </div>
+      <Pagination lang={lang} currentPage={1} totalPages={totalPages} />
+    </div>
+  </section>
+
+  <!-- 4 · Contact -->
+  <section class="hs-close" data-stage="close" aria-labelledby="hs-close-title">
+    <div class="hs-close__grid">
+      <div class="hs-close__col">
+        <p class="hs-eyebrow">{C.contact}</p>
+        <h2 id="hs-close-title" class="hs-close__title">{C.closeTitle[0]}<em class="hs-serif">{C.closeTitle[1]}</em>{C.closeTitle[2]}</h2>
+        <p class="hs-close__lede">{C.closeLede}</p>
+        <div class="hs-close__cta">
+          <a class="hs-pill" href={mailto}>{C.writeEmail}</a>
+          <a class="hs-pill hs-pill--ghost" href={SITE.linkedin} rel="noopener" target="_blank">LinkedIn ↗</a>
+        </div>
+        <div class="hs-close__cols">
+          <nav aria-label={C.read}>
+            <p class="hs-mono">{C.read}</p>
+            <ul>
+              <li><a href={en ? '/en/tags/' : '/tags/'}>{t.archive}</a></li>
+              <li><a href={en ? '/en/aboutme/' : '/aboutme/'}>{t.about}</a></li>
+              <li><a href={en ? '/en/feed.xml' : '/feed.xml'}>RSS</a></li>
+            </ul>
+          </nav>
+          <nav aria-label={C.elsewhere}>
+            <p class="hs-mono">{C.elsewhere}</p>
+            <ul>
+              <li><a href={`https://github.com/${SITE.github}`} rel="noopener" target="_blank">GitHub</a></li>
+              <li><a href="/resume/cv-angelo-lima.html" rel="noopener" target="_blank">{t.resume}</a></li>
+              <li><a href={SITE.kofi} rel="noopener" target="_blank" data-kofi="home">☕ {t.supportFooter}</a></li>
+            </ul>
+          </nav>
+        </div>
+      </div>
+
+      <div class="hs-panel">
+        <div class="hs-panel__bg" aria-hidden="true">
+          <canvas class="hs-gl" data-gl="close"></canvas>
+        </div>
+        <div class="hs-panel__chip">
+          <span class="hs-mono hs-panel__label">( {C.email} )</span>
+          <a class="hs-mono hs-panel__addr" href={mailto}>{SITE.email}</a>
+          <button type="button" class="hs-copy" data-copy={SITE.email} data-done={t.copiedCode} hidden>{t.copyCode}</button>
+        </div>
+        <a class="hs-giant" href={mailto} aria-label={C.giantLabel}>
+          <span class="hs-giant__fit" aria-hidden="true">{[...C.giant].map((ch) => <span class="hs-ch">{ch}</span>)}</span>
+        </a>
+        <div class="hs-panel__foot">
+          <a class="hs-chip" href={`https://github.com/${SITE.github}`} rel="noopener" target="_blank">GitHub</a>
+          <a class="hs-chip" href={SITE.linkedin} rel="noopener" target="_blank">LinkedIn</a>
+          <a class="hs-chip" href={en ? '/en/feed.xml' : '/feed.xml'}>RSS</a>
+          <a class="hs-chip hs-chip--top" href="#top">{C.top}</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  import { start } from '../scripts/home/main';
+  start();
+</script>

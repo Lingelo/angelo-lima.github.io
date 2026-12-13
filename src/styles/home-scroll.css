@@ -1,0 +1,1052 @@
+/* Home page scroll sections. Loaded on / and /en/ only.
+ *
+ * Two layouts live here:
+ *   - the default: a complete static page (no JavaScript, or prefers-reduced-motion);
+ *   - html.hs-motion: tall stages with sticky pins, set before first paint by an inline script
+ *     and driven by src/scripts/home/main.ts. Initial values under .hs-motion are the p = 0 state
+ *     of each stage, so nothing jumps when the script takes over.
+ * Scroll-written properties never get a CSS transition. */
+
+:root {
+  --hs-nav-h: 4.5rem;
+  --hs-ink: #131313;
+  --hs-text: #f5f2ee;
+  --hs-dim: rgba(229, 226, 225, 0.72);
+  --hs-gold: #f2ca50;
+  --hs-gold-deep: #d4af37;
+  --hs-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --hs-pad: clamp(1.5rem, 5vw, 4rem);
+}
+
+.hs-root {
+  overflow-x: clip; /* clips scattered words without creating a scroll container */
+  color: var(--hs-text);
+}
+.hs-root a:focus-visible,
+.hs-root button:focus-visible {
+  outline: 2px solid var(--hs-gold);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.hs-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ shared type & parts */
+
+.hs-eyebrow,
+.hs-mono {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  margin: 0;
+}
+.hs-eyebrow {
+  color: var(--hs-gold);
+}
+.hs-h2 {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: clamp(2rem, 4.6vw, 4rem);
+  line-height: 1;
+  letter-spacing: -0.025em;
+  margin: 0.8rem 0 0;
+  color: var(--hs-text);
+}
+.hs-serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  color: var(--hs-gold);
+}
+
+.hs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.7rem 1.35rem;
+  border-radius: 999px;
+  background: var(--hs-gold);
+  color: var(--hs-ink) !important;
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none !important;
+  transition: background-color 0.2s var(--hs-ease), transform 0.25s var(--hs-ease);
+}
+.hs-pill:hover {
+  background: #f7d873;
+  transform: translateY(-1px);
+}
+.hs-pill--ghost {
+  background: rgba(19, 19, 19, 0.45);
+  color: var(--hs-text) !important;
+  box-shadow: inset 0 0 0 1px rgba(242, 202, 80, 0.5);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.hs-pill--ghost:hover {
+  background: rgba(242, 202, 80, 0.14);
+}
+
+/* ------------------------------------------------------------ 1 · hero */
+
+.hs-hero__pin {
+  position: relative;
+  min-height: calc(100svh - var(--hs-nav-h));
+  display: grid;
+  place-items: center;
+  overflow: clip;
+  isolation: isolate;
+  padding: 5rem var(--hs-pad) 5rem;
+  box-sizing: border-box;
+}
+.hs-hero__bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  /* Fallback when WebGL is missing: the same pools, as CSS. */
+  background:
+    radial-gradient(ellipse 45% 40% at 82% 18%, rgba(242, 202, 80, 0.34), transparent 70%),
+    radial-gradient(ellipse 45% 45% at 14% 80%, rgba(212, 160, 50, 0.26), transparent 70%),
+    radial-gradient(ellipse 35% 35% at 92% 85%, rgba(150, 75, 20, 0.35), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 50% 50%, #0b0b0b, transparent 80%),
+    #100f0e;
+}
+.hs-gl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 1.2s var(--hs-ease);
+}
+.hs-gl.is-on {
+  opacity: 1;
+}
+.hs-veil {
+  position: absolute;
+  inset: 0;
+  /* Keeps the text zone dark enough for AA over the brightest frame of the shader. */
+  background:
+    radial-gradient(ellipse 62% 52% at 50% 50%, rgba(10, 10, 10, 0.62), rgba(10, 10, 10, 0) 72%),
+    linear-gradient(to bottom, rgba(19, 19, 19, 0.5), rgba(19, 19, 19, 0) 26%, rgba(19, 19, 19, 0) 72%, rgba(19, 19, 19, 0.75));
+}
+
+.hs-hero__inner {
+  position: relative;
+  z-index: 2;
+  max-width: 76rem;
+  text-align: center;
+}
+.hs-title {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: clamp(2.6rem, 10.5vw, 6.9rem);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  margin: 1.25rem 0 1.6rem;
+  color: var(--hs-text);
+  text-wrap: balance;
+}
+.hs-line {
+  display: block;
+}
+.hs-w {
+  display: inline-block;
+}
+.hs-accent {
+  font-style: italic;
+  font-weight: 500;
+  color: var(--hs-gold);
+  padding-right: 0.04em; /* italic overhang */
+}
+.hs-hero__sub {
+  max-width: 40rem;
+  margin: 0 auto;
+  font-size: clamp(1rem, 1.35vw, 1.2rem);
+  line-height: 1.6;
+  color: rgba(245, 242, 238, 0.86);
+}
+.hs-hero__cta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+.hs-echoes,
+.hs-promise,
+.hs-lockup,
+.hs-hud,
+.hs-apron {
+  display: none;
+}
+
+/* ------------------------------------------------------------ 2 · themes */
+
+.hs-themes {
+  background: var(--hs-ink);
+}
+.hs-themes__pin {
+  box-sizing: border-box;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 5rem var(--hs-pad) 4.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+}
+.hs-themes__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 2rem;
+  flex-wrap: wrap;
+}
+.hs-now {
+  display: none;
+}
+
+.hs-map {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1200 / 560;
+  margin: 0 auto;
+}
+.hs-map__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.hs-map__svg--m {
+  display: none;
+}
+.hs-map__ghost path {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 8;
+}
+.hs-map__legs path {
+  fill: none;
+  stroke: var(--hs-gold);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 0;
+}
+.hs-map__rider {
+  display: none;
+}
+.hs-map__rider .halo {
+  fill: var(--hs-gold);
+  opacity: 0.22;
+}
+.hs-map__rider .core {
+  fill: #fff;
+}
+
+.hs-nodes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: absolute;
+  inset: 0;
+}
+.hs-node {
+  --dot: 14px;
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 0;
+  height: 0;
+}
+.hs-node a {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.5rem;
+  white-space: nowrap;
+  text-align: center;
+  text-decoration: none !important;
+  color: var(--hs-text) !important;
+  transform: translate(-50%, calc(var(--dot) / -2 - 0.25rem));
+}
+.hs-node.is-up a {
+  flex-direction: column-reverse;
+  transform: translate(-50%, calc(-100% + var(--dot) / 2 + 0.25rem));
+}
+.hs-node__dot {
+  flex: none;
+  width: var(--dot);
+  height: var(--dot);
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--hs-gold);
+  background: var(--hs-gold);
+  box-shadow: 0 0 0 6px rgba(242, 202, 80, 0.12);
+  transition: background-color 0.4s var(--hs-ease), box-shadow 0.4s var(--hs-ease), transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.hs-node__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.hs-node__name {
+  font-family: var(--font-sans);
+  font-size: clamp(1rem, 1.35vw, 1.2rem);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.hs-node__count {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--hs-gold);
+  font-variant-numeric: tabular-nums;
+}
+.hs-node a:hover .hs-node__name {
+  color: var(--hs-gold);
+}
+.hs-node a:hover .hs-node__dot {
+  transform: scale(1.3);
+}
+
+/* ------------------------------------------------------------ 3 · reel */
+
+.hs-reel {
+  background: var(--hs-ink);
+  scroll-margin-top: var(--hs-nav-h);
+}
+.hs-reel__pin {
+  box-sizing: border-box;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 5rem var(--hs-pad) 4rem;
+}
+.hs-reel__intro {
+  max-width: 40rem;
+  margin-bottom: 2.5rem;
+}
+.hs-reel__count {
+  display: none;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  color: var(--hs-dim);
+  font-variant-numeric: tabular-nums;
+}
+.hs-reel__now {
+  color: var(--hs-gold);
+}
+.hs-bar {
+  display: inline-block;
+  position: relative;
+  width: 8rem;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.hs-bar > i,
+.hs-hud__bar > i {
+  position: absolute;
+  inset: 0;
+  background: var(--hs-gold);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.hs-reel__track {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 2.25rem 1.75rem;
+}
+.hs-card__link {
+  display: block;
+  color: inherit !important;
+  text-decoration: none !important;
+}
+.hs-card__frame {
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #1c1b1b;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.hs-card__frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hs-card__frame.is-type {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 30% 20%, rgba(242, 202, 80, 0.18), transparent 60%), #1c1b1b;
+}
+.hs-card__type {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 2.2rem;
+  color: var(--hs-gold);
+}
+.hs-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+  margin: 1rem 0 0.45rem;
+  font-size: 0.68rem;
+  color: var(--hs-dim);
+}
+.hs-card__n {
+  color: var(--hs-gold);
+}
+.hs-card__title {
+  font-family: var(--font-serif);
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  margin: 0;
+  color: var(--hs-text);
+  transition: color 0.2s var(--hs-ease);
+}
+.hs-card__link:hover .hs-card__title {
+  color: var(--hs-gold);
+}
+.hs-card--all .hs-card__link {
+  aspect-ratio: 16 / 10;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  padding: 1.5rem;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(242, 202, 80, 0.4);
+  background: radial-gradient(ellipse at 80% 10%, rgba(242, 202, 80, 0.16), transparent 60%), #171615;
+  color: var(--hs-gold) !important;
+}
+.hs-card__all {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: clamp(1.8rem, 2.6vw, 2.4rem);
+  line-height: 1;
+}
+
+/* ------------------------------------------------------------ all articles */
+
+.hs-all {
+  background: var(--hs-ink);
+  border-top: 1px solid var(--color-surface-variant, #353534);
+  scroll-margin-top: var(--hs-nav-h);
+}
+.hs-all__inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 5.5rem var(--hs-pad) 4rem;
+  box-sizing: border-box;
+}
+.hs-all__text {
+  margin: 1rem 0 0;
+  color: var(--hs-dim);
+  font-size: 1.05rem;
+}
+.hs-all__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 2rem 0 0.5rem;
+}
+
+/* ------------------------------------------------------------ 4 · contact */
+
+.hs-close {
+  background: var(--hs-ink);
+  padding: 1rem var(--hs-pad) 4rem;
+}
+.hs-close__grid {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(18rem, 0.85fr) 1.4fr;
+  gap: clamp(1.5rem, 3vw, 3rem);
+  min-height: min(50rem, calc(100svh - var(--hs-nav-h) - 3rem));
+}
+.hs-close__col {
+  display: flex;
+  flex-direction: column;
+  padding: 2rem 0 0.5rem;
+}
+.hs-close__title {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: clamp(2.2rem, 4.2vw, 3.8rem);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  margin: 0.8rem 0 1rem;
+  color: var(--hs-text);
+}
+.hs-close__lede {
+  margin: 0;
+  color: var(--hs-dim);
+  font-size: 1.1rem;
+}
+.hs-close__cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+.hs-close__cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  margin-top: auto;
+  padding-top: 3rem;
+}
+.hs-close__cols .hs-mono {
+  color: var(--hs-gold);
+  font-size: 0.66rem;
+  margin-bottom: 0.8rem;
+}
+.hs-close__cols ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+.hs-close__cols a {
+  color: var(--hs-dim) !important;
+  text-decoration: none !important;
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+  transition: background-size 0.3s var(--hs-ease), color 0.2s;
+}
+.hs-close__cols a:hover {
+  color: var(--hs-text) !important;
+  background-size: 100% 1px;
+}
+
+.hs-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 28px;
+  min-height: 30rem;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(1.25rem, 2.4vw, 2.25rem);
+  box-sizing: border-box;
+  background:
+    radial-gradient(ellipse 55% 50% at 78% 20%, rgba(242, 202, 80, 0.55), transparent 70%),
+    radial-gradient(ellipse 50% 50% at 20% 30%, rgba(212, 160, 50, 0.4), transparent 70%),
+    radial-gradient(ellipse 45% 45% at 90% 90%, rgba(150, 75, 20, 0.5), transparent 70%),
+    #16130f;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.hs-panel__bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.hs-panel__bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  /* Darkens the corners the text sits on, so it stays readable over the brightest light. */
+  background:
+    linear-gradient(to top, rgba(12, 11, 10, 0.8), rgba(12, 11, 10, 0.25) 45%, rgba(12, 11, 10, 0) 65%),
+    linear-gradient(to bottom, rgba(12, 11, 10, 0.45), rgba(12, 11, 10, 0) 22%);
+}
+.hs-panel__chip {
+  align-self: flex-start;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  padding: 0.55rem 0.6rem 0.55rem 1rem;
+  border-radius: 999px;
+  background: rgba(14, 13, 12, 0.62);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.hs-panel__label {
+  color: var(--hs-gold);
+  font-size: 0.66rem;
+}
+.hs-panel__addr {
+  color: var(--hs-text) !important;
+  text-decoration: none !important;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  font-size: 0.78rem;
+}
+.hs-copy {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.4rem 0.8rem;
+  background: var(--hs-gold);
+  color: var(--hs-ink);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.hs-giant {
+  display: block;
+  margin-top: auto;
+  padding-top: 2rem;
+  color: #fbf7ee !important;
+  text-decoration: none !important;
+  line-height: 0.82;
+}
+.hs-giant__fit {
+  display: inline-block;
+  white-space: nowrap;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  font-size: clamp(3.5rem, 10.5vw, 10rem);
+  padding-right: 0.06em;
+  text-shadow: 0 2px 40px rgba(0, 0, 0, 0.3);
+}
+.hs-ch {
+  display: inline-block;
+  transition: color 0.25s var(--hs-ease);
+}
+.hs-giant:hover .hs-ch {
+  color: var(--hs-gold);
+}
+.hs-panel__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+.hs-chip {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.55rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(14, 13, 12, 0.6);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: var(--hs-text) !important;
+  text-decoration: none !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  transition: box-shadow 0.2s, color 0.2s;
+}
+.hs-chip:hover {
+  color: var(--hs-gold) !important;
+  box-shadow: inset 0 0 0 1px rgba(242, 202, 80, 0.6);
+}
+.hs-chip--top {
+  margin-left: auto;
+}
+
+/* ------------------------------------------------------------ phone, static and animated */
+
+@media (max-width: 767px) {
+  .hs-hero__pin {
+    padding-top: 3.5rem;
+    padding-bottom: 4.5rem;
+  }
+  .hs-hero__cta .hs-pill {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  /* Portrait: the light pools sit closer to the text, so the veil is denser. */
+  .hs-veil {
+    background:
+      radial-gradient(ellipse 95% 48% at 50% 52%, rgba(10, 10, 10, 0.72), rgba(10, 10, 10, 0) 78%),
+      linear-gradient(to bottom, rgba(19, 19, 19, 0.5), rgba(19, 19, 19, 0) 24%, rgba(19, 19, 19, 0) 70%, rgba(19, 19, 19, 0.8));
+  }
+  .hs-panel__chip {
+    align-self: stretch;
+    border-radius: 18px;
+  }
+  .hs-map {
+    aspect-ratio: 360 / calc(var(--n) * 150);
+    max-width: 30rem;
+  }
+  .hs-map__svg--d {
+    display: none;
+  }
+  .hs-map__svg--m {
+    display: block;
+  }
+  .hs-node {
+    left: var(--mx);
+    top: var(--my);
+  }
+  .hs-node a,
+  .hs-node.is-up a {
+    flex-direction: row;
+    text-align: left;
+    gap: 0.75rem;
+    transform: translate(calc(var(--dot) / -2 - 0.5rem), -50%);
+  }
+  .hs-node.is-right a,
+  .hs-node.is-right.is-up a {
+    flex-direction: row-reverse;
+    text-align: right;
+    transform: translate(calc(-100% + var(--dot) / 2 + 0.5rem), -50%);
+  }
+  .hs-reel__track {
+    display: flex;
+    gap: 1rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    margin: 0 calc(var(--hs-pad) * -1);
+    padding: 0 var(--hs-pad) 0.5rem;
+    scroll-padding: 0 var(--hs-pad);
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .hs-reel__track::-webkit-scrollbar {
+    display: none;
+  }
+  .hs-card {
+    flex: 0 0 80%;
+    scroll-snap-align: start;
+  }
+  .hs-close__grid {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+  .hs-close__col {
+    padding-top: 1rem;
+  }
+  .hs-close__cols {
+    padding-top: 2rem;
+  }
+  .hs-panel {
+    min-height: clamp(24rem, 68svh, 36rem);
+  }
+}
+
+/* ------------------------------------------------------------ animated layout */
+
+.hs-motion .hs-pin {
+  position: sticky;
+  top: var(--hs-nav-h);
+  height: calc(100svh - var(--hs-nav-h));
+  min-height: 0;
+  overflow: clip;
+}
+
+/* hero: 0–0.32 the title splits into layers, 0.24–0.62 the promise resolves,
+   0.60–0.82 the title recomposes, 0.84–1 the ground climbs over everything */
+.hs-motion .hs-hero {
+  height: 420svh;
+}
+.hs-motion .hs-w {
+  will-change: transform, opacity;
+}
+.hs-motion .hs-echoes {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  place-items: center;
+  pointer-events: none;
+  z-index: 1;
+}
+.hs-echo {
+  grid-area: 1 / 1;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(4rem, 15vw, 15rem);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(242, 202, 80, 0.55);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.hs-motion .hs-promise {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  margin: 0;
+  padding: 0 7vw;
+  text-align: center;
+  pointer-events: none;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: clamp(1.75rem, 4.8vw, 4.4rem);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  color: var(--hs-text);
+}
+.hs-pl {
+  display: block;
+  text-wrap: balance;
+}
+.hs-pw {
+  display: inline-block;
+  white-space: pre;
+  opacity: 0;
+}
+.hs-pw.hs-serif {
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.hs-motion .hs-lockup {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 17%;
+  z-index: 3;
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--hs-gold);
+  opacity: 0;
+}
+.hs-motion .hs-hud {
+  display: flex;
+  position: absolute;
+  left: var(--hs-pad);
+  right: var(--hs-pad);
+  bottom: 1.4rem;
+  z-index: 4;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(245, 242, 238, 0.75);
+  font-variant-numeric: tabular-nums;
+}
+.hs-hud__bar {
+  position: relative;
+  flex: 1;
+  max-width: 14rem;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.hs-motion .hs-apron {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: var(--hs-ink);
+  transform: translate3d(0, 100%, 0);
+}
+
+/* themes: the path draws leg by leg; nodes light up as it reaches them */
+.hs-motion .hs-map__legs path {
+  stroke-dashoffset: 1;
+}
+.hs-motion .hs-map__rider {
+  display: inline;
+}
+.hs-motion .hs-node a {
+  opacity: 0.6; /* dimmed but still AA on the ink ground (name ≈ 6.7:1, count ≈ 4.8:1) */
+  transition: opacity 0.45s var(--hs-ease);
+}
+.hs-motion .hs-node__dot {
+  background: var(--hs-ink);
+  box-shadow: none;
+}
+.hs-motion .hs-node.is-on a,
+.hs-motion .hs-node a:focus-visible,
+.hs-motion .hs-node a:hover {
+  opacity: 1;
+}
+.hs-motion .hs-node.is-on .hs-node__dot {
+  background: var(--hs-gold);
+  box-shadow: 0 0 0 6px rgba(242, 202, 80, 0.14);
+}
+.hs-motion .hs-node.is-now .hs-node__dot {
+  box-shadow: 0 0 0 9px rgba(242, 202, 80, 0.2), 0 0 28px rgba(242, 202, 80, 0.55);
+}
+
+@media (min-width: 768px) {
+  .hs-motion .hs-themes {
+    height: calc(150svh + var(--n) * 38svh);
+  }
+  .hs-motion .hs-themes__pin {
+    max-width: none;
+    justify-content: center;
+    gap: 2rem;
+    padding-top: 2.5rem;
+    padding-bottom: 2.5rem;
+  }
+  .hs-motion .hs-themes__head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    width: min(100%, 1400px - 2 * var(--hs-pad));
+    margin: 0 auto;
+    align-self: stretch;
+  }
+  .hs-motion .hs-themes .hs-h2 {
+    font-size: clamp(2rem, 3.6vw, 3.4rem);
+  }
+  .hs-motion .hs-now {
+    display: block;
+    min-width: 17rem;
+    max-width: 24rem;
+    text-align: right;
+  }
+  .hs-now__idx {
+    color: var(--hs-dim);
+  }
+  .hs-now__idx b {
+    color: var(--hs-gold);
+    font-weight: 400;
+  }
+  .hs-now__line {
+    margin: 0.4rem 0 0;
+    line-height: 1;
+  }
+  .hs-now__count {
+    font-family: var(--font-serif);
+    font-weight: 700;
+    font-size: clamp(3rem, 5.4vw, 5rem);
+    letter-spacing: -0.03em;
+    color: var(--hs-gold);
+    font-variant-numeric: tabular-nums;
+  }
+  .hs-now__unit {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--hs-dim);
+  }
+  .hs-now__name {
+    margin: 0.5rem 0 0;
+    font-size: 1.25rem;
+    font-weight: 500;
+  }
+  .hs-now__desc {
+    margin: 0.25rem 0 0;
+    min-height: 2.8em;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    color: var(--hs-dim);
+  }
+  .hs-motion .hs-map {
+    width: min(100%, 1400px - 2 * var(--hs-pad), (100svh - var(--hs-nav-h) - 17rem) * 2.1429);
+  }
+
+  /* reel: vertical scroll slides the row of articles sideways */
+  .hs-motion .hs-reel {
+    height: calc(100svh + var(--n) * 34svh);
+  }
+  .hs-motion .hs-reel__pin {
+    max-width: none;
+    padding: 0;
+    display: flex;
+    align-items: center;
+  }
+  .hs-motion .hs-reel__intro {
+    flex: none;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 32vw;
+    max-width: 32rem;
+    margin: 0;
+    padding: 0 3rem 0 max(var(--hs-pad), 5vw);
+    box-sizing: border-box;
+    position: relative;
+    z-index: 2;
+    /* Cards slide out under the intro: an ink panel with a soft right edge hides them. */
+    background: linear-gradient(to right, var(--hs-ink) calc(100% - 3rem), rgba(19, 19, 19, 0));
+  }
+  .hs-motion .hs-reel__count {
+    display: flex;
+  }
+  .hs-motion .hs-reel__track {
+    display: flex;
+    gap: 1.75rem;
+    will-change: transform;
+  }
+  .hs-motion .hs-card {
+    flex: none;
+    width: clamp(18rem, 28vw, 27rem);
+    transform-origin: 50% 100%;
+    will-change: transform, opacity;
+  }
+  .hs-motion .hs-card__frame img {
+    transform: scale(1.15);
+    will-change: transform;
+  }
+}
+
+@media (max-width: 767px) {
+  .hs-motion .hs-hero {
+    height: 330svh;
+  }
+  /* Phones: the theme map and the reel are not pinned. The map draws as it passes;
+     the reel is a native swipe with a progress bar. */
+  .hs-motion .hs-themes .hs-pin,
+  .hs-motion .hs-reel .hs-pin {
+    position: relative;
+    top: auto;
+    height: auto;
+    overflow: visible;
+  }
+  .hs-motion .hs-reel__count {
+    display: flex;
+  }
+}
+
+/* contact: the panel opens out from an inset and the giant word rises letter by letter */
+.hs-motion .hs-panel {
+  clip-path: inset(5% 4% round 28px);
+}
+.hs-motion .hs-ch {
+  opacity: 0;
+  transform: translate3d(0, 0.5em, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hs-pill,
+  .hs-gl,
+  .hs-node__dot,
+  .hs-close__cols a {
+    transition: none;
+  }
+}
