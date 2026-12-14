@@ -37,17 +37,17 @@ export function onFrame(fn: FrameFn): () => void {
   };
 }
 
-/** Height of the sticky nav: pinned stages stick right under it. */
+/** Height of the sticky nav: the page's top edge, as far as the hero is concerned. */
 export function navHeight(): number {
   const v = getComputedStyle(document.documentElement).getPropertyValue('--hs-nav-h');
   return parseFloat(v) || 0;
 }
 
 export interface DriveOptions {
-  /** 'pin': progress through a tall section with a sticky child (0 when its top reaches the nav,
-   *  1 when the pinned child is about to leave). 'pass': progress of a normal section moving
-   *  through the viewport (0 when its top is at 85% of the screen, 1 when its bottom is at 35%). */
-  mode?: 'pin' | 'pass';
+  /** 'leave': progress of a section at the top of the page scrolling away (0 at load, when its
+   *  top sits under the nav, 1 when its bottom reaches the nav). 'pass': progress of a section
+   *  moving through the viewport (0 when its top is at 85% of the screen, 1 when its bottom is at 35%). */
+  mode?: 'leave' | 'pass';
   /** Per-second easing rate of the displayed progress towards the real one. */
   rate?: number;
 }
@@ -57,7 +57,7 @@ export interface DriveOptions {
  * progress actually moved. That guard is what keeps a long page cheap.
  */
 export function drive(section: HTMLElement, render: (p: number) => void, opts: DriveOptions = {}) {
-  const { mode = 'pin', rate = 9 } = opts;
+  const { mode = 'pass', rate = 9 } = opts;
   let shown = -1;
   let drawn = -1;
   return onFrame((_t, dt) => {
@@ -68,10 +68,8 @@ export function drive(section: HTMLElement, render: (p: number) => void, opts: D
       return;
     }
     let target: number;
-    if (mode === 'pin') {
-      const top = navHeight();
-      const travel = Math.max(1, rect.height - (vh - top));
-      target = clamp((top - rect.top) / travel);
+    if (mode === 'leave') {
+      target = clamp((navHeight() - rect.top) / Math.max(1, rect.height));
     } else {
       target = clamp((vh * 0.85 - rect.top) / Math.max(1, rect.height + vh * 0.5));
     }

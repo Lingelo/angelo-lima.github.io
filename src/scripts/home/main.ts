@@ -2,8 +2,7 @@
 import { watchVisible } from './engine';
 import { Mesh, meshState } from './mesh';
 import { setupHero } from './hero';
-import { setupThemes } from './themes';
-import { setupReel } from './reel';
+import { revealOnce } from './reveal';
 import { fitText, setupClose, setupCopy } from './close';
 
 /** After the first frame has been presented, so context creation and shader compilation never delay it. */
@@ -15,7 +14,7 @@ export function start() {
   const html = document.documentElement;
   const motion = html.classList.contains('hs-motion');
 
-  // Keep the pins under the sticky nav, whatever its height becomes (fonts, resize).
+  // Keep the hero sized under the sticky nav, whatever its height becomes (fonts, resize).
   const nav = document.querySelector<HTMLElement>('.site-nav');
   if (nav && 'ResizeObserver' in window) {
     new ResizeObserver(() => html.style.setProperty('--hs-nav-h', `${nav.offsetHeight}px`)).observe(nav);
@@ -57,10 +56,8 @@ export function start() {
   }
 
   if (heroSection) setupHero(heroSection, heroState);
-  const themes = root.querySelector<HTMLElement>('[data-stage="themes"]');
-  if (themes) setupThemes(themes);
-  const reel = root.querySelector<HTMLElement>('[data-stage="reel"]');
-  if (reel) setupReel(reel);
+  // Entrances played once: the featured post, the card grid (cascade), the theme path.
+  revealOnce([...root.querySelectorAll('.hs-list .featured-post-section, .hs-list .posts-list, .hs-themes')]);
   if (closeSection) setupClose(closeSection, closeState);
   html.classList.add('hs-live');
 }
