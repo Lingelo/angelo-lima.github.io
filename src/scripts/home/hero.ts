@@ -36,11 +36,12 @@ export function setupHero(section: HTMLElement, mesh: MeshState) {
         w.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : '';
       });
 
-      // The lines under the title leave first, before the scattered words can cross them.
-      const k = smoothstep(range(p, 0, 0.22));
+      // The lines under the title leave first, before the scattered words can cross them, and
+      // they drift down, away from the title (drifting up slid the subtitle into "Développeur").
+      const k = smoothstep(range(p, 0, 0.14));
       fades.forEach((el) => {
         el.style.opacity = String(1 - k);
-        el.style.setProperty('translate', `0 ${(-k * 2).toFixed(3)}rem`);
+        el.style.setProperty('translate', `0 ${(k * 1).toFixed(3)}rem`);
         el.style.visibility = k > 0.99 ? 'hidden' : ''; // out of the tab order once gone
       });
 
