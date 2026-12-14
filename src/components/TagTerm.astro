@@ -29,7 +29,7 @@ const en = lang === 'en';
   <div class="tags-container tags-container-banded">
     <div class="taxonomy-section">
       <div class="taxonomy-header">
-        <span class="label-caps taxonomy-label">{en ? 'Taxonomy / Taxonomie' : 'Taxonomie'}</span>
+        <span class="label-caps taxonomy-label">{en ? 'Taxonomy' : 'Taxonomie'}</span>
         <span class="label-caps taxonomy-count">{count}</span>
       </div>
       <div class="taxonomy-grid">
@@ -44,7 +44,7 @@ const en = lang === 'en';
     <div class="filtered-articles">
       <div class="filtered-header">
         <span class="label-caps filtered-label">
-          {en ? 'Filtered / Filtré :' : 'Filtré :'}
+          {en ? 'Filtered:' : 'Filtré :'}
           <span class="filtered-tag-name">{tag.toUpperCase()}</span>
         </span>
         <span class="label-caps filtered-count">{posts.length} {en ? 'Entries' : 'Entrées'}</span>
@@ -55,7 +55,7 @@ const en = lang === 'en';
       </ul>
     </div>
 
-    <nav class="tags-nav" aria-label="Navigation tags">
+    <nav class="tags-nav" aria-label={en ? 'Tag navigation' : 'Navigation des tags'}>
       <a href={tagsHome} class="tags-back-link label-caps">{en ? '← All Tags' : '← Tous les tags'}</a>
     </nav>
   </div>

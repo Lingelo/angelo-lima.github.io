@@ -100,7 +100,7 @@ const faqJsonLd =
     <header class="post-header">
       <div class="post-header-container">
         <div class="post-header-content">
-          <nav class="post-breadcrumb" aria-label="Breadcrumb">
+          <nav class="post-breadcrumb" aria-label={lang === 'en' ? 'Breadcrumb' : "Fil d'Ariane"}>
             <a href={homeUrl(lang)} class="breadcrumb-link label-caps">← Blog</a>
             <span class="breadcrumb-sep">/</span>
             <span class="label-caps">{lang.toUpperCase()}</span>
@@ -207,7 +207,7 @@ const faqJsonLd =
 
     <div class="post-pagination-wrapper">
       <div class="article-layout-inner">
-        <nav class="post-pagination" aria-label="Post navigation">
+        <nav class="post-pagination" aria-label={lang === 'en' ? 'Post navigation' : 'Navigation entre articles'}>
           {prev && (
             <a class="post-pagination-prev" href={postUrl(prev)}>
               <span class="label-caps">← {t.previous}</span>

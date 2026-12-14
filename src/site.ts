@@ -43,7 +43,8 @@ export const I18N = {
     previous: 'Précédent',
     next: 'Suivant',
     minuteRead: 'min de lecture',
-    backToTop: 'Back to top ↑',
+    backToTop: 'Haut de page ↑',
+    footerNav: 'Liens du pied de page',
     cookieTitle: 'Ce site utilise des cookies',
     cookieText:
       "J'utilise des cookies pour analyser le trafic et améliorer ton expérience. Aucune donnée personnelle n'est partagée avec des tiers.",
@@ -80,6 +81,7 @@ export const I18N = {
     next: 'Next',
     minuteRead: 'minute read',
     backToTop: 'Back to top ↑',
+    footerNav: 'Footer links',
     cookieTitle: 'This site uses cookies',
     cookieText:
       'I use cookies to analyze traffic and improve your experience. No personal data is shared with third parties.',

@@ -287,11 +287,14 @@
 
 .hs-close {
   background: var(--hs-ink);
-  padding: 1.5rem var(--hs-pad) 3.5rem;
+  padding: 1.5rem 0 3.5rem;
 }
 .hs-close__grid {
-  max-width: 1400px;
+  /* Same column as the list, the themes and every other page (contact strip included). */
+  box-sizing: border-box;
+  max-width: var(--container-max, 1280px);
   margin: 0 auto;
+  padding: 0 var(--margin-desktop, 4rem);
   display: grid;
   grid-template-columns: minmax(18rem, 0.8fr) 1.4fr;
   gap: clamp(1.5rem, 3vw, 3rem);
@@ -417,35 +420,6 @@
 .hs-giant:hover .hs-ch {
   color: var(--hs-gold);
 }
-.hs-panel__foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 1.25rem;
-}
-.hs-chip {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  padding: 0.55rem 0.9rem;
-  border-radius: 999px;
-  background: rgba(14, 13, 12, 0.72);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  color: var(--hs-text) !important;
-  text-decoration: none !important;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-  transition: box-shadow 0.2s, color 0.2s;
-}
-.hs-chip:hover {
-  color: var(--hs-gold) !important;
-  box-shadow: inset 0 0 0 1px rgba(242, 202, 80, 0.6);
-}
-.hs-chip--top {
-  margin-left: auto;
-}
-
 /* ------------------------------------------------------------ phone, static and animated */
 
 @media (max-width: 767px) {
@@ -482,6 +456,7 @@
   }
   .hs-close__grid {
     grid-template-columns: 1fr;
+    padding: 0 var(--margin-mobile, 1.5rem);
   }
   .hs-close__col {
     padding: 1rem 0 0;

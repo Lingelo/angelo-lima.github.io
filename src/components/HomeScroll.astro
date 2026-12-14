@@ -55,7 +55,6 @@ const C = en
       articles: 'articles',
       giant: 'write to me.',
       giantLabel: 'Email Angélo Lima',
-      top: 'Back to top ↑',
     }
   : {
       eyebrow: 'Développeur depuis 2013 · staff engineer · AI engineer',
@@ -67,7 +66,6 @@ const C = en
       articles: 'articles',
       giant: 'écris-moi.',
       giantLabel: 'Écrire à Angélo Lima par e-mail',
-      top: 'Haut de page ↑',
     };
 const K = CONTACT[lang];
 
@@ -179,12 +177,6 @@ for (const w of [accentWord, K.title[1], C.giant]) warnMissingAccent(w, `home ${
         <a class="hs-giant" href={mailto} aria-label={`${C.giant} ${C.giantLabel}`}>
           <span class="hs-giant__fit" aria-hidden="true">{[...C.giant].map((ch) => <span class="hs-ch">{ch}</span>)}</span>
         </a>
-        <div class="hs-panel__foot">
-          <a class="hs-chip" href={`https://github.com/${SITE.github}`} rel="noopener" target="_blank">GitHub</a>
-          <a class="hs-chip" href={SITE.linkedin} rel="noopener" target="_blank">LinkedIn</a>
-          <a class="hs-chip" href={en ? '/en/feed.xml' : '/feed.xml'}>RSS</a>
-          <a class="hs-chip hs-chip--top" href="#top">{C.top}</a>
-        </div>
       </div>
     </div>
   </section>
