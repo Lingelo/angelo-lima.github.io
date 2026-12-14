@@ -209,32 +209,8 @@
 .hs-list {
   scroll-margin-top: var(--hs-nav-h);
 }
-/* The base theme greys the date to the border colour (#353534): too faint on the ink ground. */
-.hs-list .post-card-date {
-  color: var(--hs-dim);
-}
-/* Hover: the card lifts a little, its image wakes up (the theme already removes its grey). */
-.hs-list .post-card-link {
-  transition: transform 0.35s var(--hs-ease);
-}
-.hs-list .post-image-wrap {
-  border-radius: 4px;
-}
-.hs-list .post-card-img {
-  transition: filter 0.5s ease, transform 0.6s var(--hs-ease);
-}
-.hs-list .post-card-link:hover,
-.hs-list .post-card-link:focus-visible {
-  transform: translateY(-4px);
-}
-.hs-list .post-card-link:hover .post-card-img,
-.hs-list .post-card-link:focus-visible .post-card-img {
-  transform: scale(1.04);
-  filter: grayscale(0%) opacity(1);
-}
-.hs-list .post-card-link:focus-visible .post-card-title {
-  color: var(--color-primary-dim);
-}
+/* The cards' date contrast and hover polish now live in the site theme (dark-theme.css), shared
+   by every page that lists articles. */
 
 /* ------------------------------------------------------------ 3 · themes (a compact band) */
 
@@ -666,9 +642,7 @@
 @media (prefers-reduced-motion: reduce) {
   .hs-pill,
   .hs-gl,
-  .hs-topic,
-  .hs-list .post-card-link,
-  .hs-list .post-card-img {
+  .hs-topic {
     transition: none;
   }
 }

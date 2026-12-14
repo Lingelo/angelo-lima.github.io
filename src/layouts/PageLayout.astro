@@ -1,5 +1,6 @@
 ---
 import BaseLayout from './BaseLayout.astro';
+import PageBand from '../components/PageBand.astro';
 import type { Alternate } from '../components/Head.astro';
 import type { Lang } from '../site';
 
@@ -7,6 +8,9 @@ interface Props {
   lang: Lang;
   title: string;
   subtitle?: string;
+  /** A word of the title drawn in the home's gold italic (the h1 text is unchanged). */
+  accent?: string;
+  eyebrow?: string;
   description: string;
   canonical: string;
   active?: 'blog' | 'about' | 'tags' | null;
@@ -14,7 +18,7 @@ interface Props {
   alternates?: Alternate[];
   breadcrumb?: { name: string; url: string }[];
 }
-const { lang, title, subtitle, description, canonical, active = null, altUrl, alternates, breadcrumb } =
+const { lang, title, subtitle, accent, eyebrow, description, canonical, active = null, altUrl, alternates, breadcrumb } =
   Astro.props as Props;
 ---
 <BaseLayout
@@ -27,13 +31,11 @@ const { lang, title, subtitle, description, canonical, active = null, altUrl, al
   altUrl={altUrl}
   alternates={alternates}
   breadcrumb={breadcrumb}
+  preloadAccent={!!accent}
 >
-  <main class="page-main">
+  <main class="page-main page-main-banded">
+    <PageBand title={title} accent={accent} eyebrow={eyebrow} subtitle={subtitle} width="narrow" />
     <div class="page-container">
-      <header class="page-header">
-        <h1 class="page-title">{title}</h1>
-        {subtitle && <p class="page-subtitle">{subtitle}</p>}
-      </header>
       <div class="page-content">
         <slot />
       </div>

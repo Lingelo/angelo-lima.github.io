@@ -1,8 +1,9 @@
 ---
-// Paginated pages (/page/N/): the static hero, then the shared article list.
+// Paginated pages (/page/N/): the page band (same h1 as before), then the shared article list.
 import { type Lang } from '../site';
 import { type Post } from '../lib/posts';
 import PostList from './PostList.astro';
+import PageBand from './PageBand.astro';
 
 interface Props {
   lang: Lang;
@@ -20,13 +21,11 @@ const heroSubtitle =
     ? "I've been coding with AI agents since they first showed up. I write about what that really changes in the job, and sometimes about what made me want to do it."
     : "Je code avec des agents IA depuis qu'ils existent. J'écris sur ce que ça change vraiment dans le métier, et parfois sur ce qui m'a donné envie de le faire.";
 ---
-<section class="home-hero">
-  <div class="home-container">
-    <div class="home-hero-content">
-      <h1 class="home-hero-title" set:html={heroTitle.replace(/(AI-Augmented|augmenté)/, '<span class="home-hero-accent">$1</span>')} />
-      <p class="home-hero-subtitle">{heroSubtitle}</p>
-    </div>
-  </div>
-</section>
+<PageBand
+  title={heroTitle}
+  accent={lang === 'en' ? 'AI-Augmented' : 'augmenté'}
+  eyebrow={`Page ${currentPage}`}
+  subtitle={heroSubtitle}
+/>
 
 <PostList lang={lang} posts={posts} currentPage={currentPage} />

@@ -6,6 +6,8 @@ import Nav from '../components/Nav.astro';
 import Footer from '../components/Footer.astro';
 import CookieConsent from '../components/CookieConsent.astro';
 import BreadcrumbSchema from '../components/BreadcrumbSchema.astro';
+import AccentFont from '../components/AccentFont.astro';
+import ContactStrip from '../components/ContactStrip.astro';
 
 interface Props {
   lang: Lang;
@@ -27,10 +29,14 @@ interface Props {
   active?: 'blog' | 'about' | 'tags' | null;
   altUrl: string;
   breadcrumb?: { name: string; url: string }[];
+  /** Gold italic word above the fold (home, page bands): preload its 5 KB font subset. */
+  preloadAccent?: boolean;
+  /** Compact contact strip above the footer (off on the home, which has its own panel). */
+  contact?: boolean;
 }
 
 const props = Astro.props as Props;
-const { lang, active = null, altUrl, breadcrumb } = props;
+const { lang, active = null, altUrl, breadcrumb, preloadAccent = false, contact = true } = props;
 // site-js from _config.yml (minus dynamic-pagination.js — replaced by native pagination,
 // and minus css-loader.js — removed upstream as dead code).
 const siteJs = [
@@ -55,12 +61,15 @@ const siteJs = [
       article={props.article}
     />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+    <AccentFont preload={preloadAccent} />
     {breadcrumb && breadcrumb.length > 0 && <BreadcrumbSchema items={breadcrumb} />}
   </head>
   <body>
     <Nav lang={lang} active={active} altUrl={altUrl} />
 
     <slot />
+
+    {contact && <ContactStrip lang={lang} />}
 
     <Footer lang={lang} />
 

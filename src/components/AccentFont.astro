@@ -1,0 +1,14 @@
+---
+// The gold italic subset (src/lib/accent-font.ts). Declaring the face costs nothing: the browser
+// only fetches it when a rendered text uses the family. Preload it on pages whose italic word is
+// above the fold (home, page bands), so its swap cannot shift the first screen.
+import { ACCENT_FAMILY, ACCENT_FONT_URL, accentUnicodeRange } from '../lib/accent-font';
+
+interface Props {
+  preload?: boolean;
+}
+const { preload = false } = Astro.props as Props;
+const face = `@font-face{font-family:'${ACCENT_FAMILY}';font-style:italic;font-weight:500;font-display:swap;src:url(${ACCENT_FONT_URL}) format('woff2');unicode-range:${accentUnicodeRange()};}`;
+---
+<style is:inline set:html={face}></style>
+{preload && <link rel="preload" as="font" type="font/woff2" crossorigin href={ACCENT_FONT_URL} />}

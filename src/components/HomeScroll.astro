@@ -12,7 +12,8 @@
 import { SITE, I18N, type Lang } from '../site';
 import { postUrl, type Post } from '../lib/posts';
 import { getThemes } from '../lib/themes';
-import { ACCENT_FAMILY, ACCENT_FONT_URL, accentUnicodeRange, missingAccentGlyphs } from '../lib/accent-font';
+import { warnMissingAccent } from '../lib/accent-font';
+import { CONTACT } from '../lib/contact';
 import PostList from './PostList.astro';
 import '../styles/home-scroll.css';
 
@@ -52,14 +53,9 @@ const C = en
       cue: 'Articles',
       themesTitle: "What you'll find on this blog",
       articles: 'articles',
-      contact: 'Contact',
-      closeTitle: ['Talk tech, or about a ', 'project', '.'],
-      closeLede: 'Email me or reach out on LinkedIn.',
-      writeEmail: 'Send an email ↗',
       giant: 'write to me.',
       giantLabel: 'Email Angélo Lima',
       top: 'Back to top ↑',
-      email: 'Email',
     }
   : {
       eyebrow: 'Développeur depuis 2013 · staff engineer · AI engineer',
@@ -69,29 +65,16 @@ const C = en
       cue: 'Articles',
       themesTitle: 'Ce que vous trouverez sur ce blog',
       articles: 'articles',
-      contact: 'Contact',
-      closeTitle: ["Parler technique, ou d'une ", 'mission', '.'],
-      closeLede: 'Écris-moi par mail ou sur LinkedIn.',
-      writeEmail: 'Écrire un e-mail ↗',
       giant: 'écris-moi.',
       giantLabel: 'Écrire à Angélo Lima par e-mail',
       top: 'Haut de page ↑',
-      email: 'E-mail',
     };
+const K = CONTACT[lang];
 
-// Every italic word of this page is drawn with the accent subset (src/lib/accent-font.ts).
-// A missing glyph still renders (fallback to the full italic) but costs the 38.9 KB file again.
-const missing = missingAccentGlyphs(accentWord + C.closeTitle[1] + C.giant);
-if (missing.length) {
-  console.warn(`[home] ${lang}: italic glyphs missing from the accent font subset: ${JSON.stringify(missing.join(''))}. Add them to ACCENT_GLYPHS and run scripts/subset-accent-font.mjs.`);
-}
-const accentFace = `@font-face{font-family:'${ACCENT_FAMILY}';font-style:italic;font-weight:500;font-display:swap;src:url(${ACCENT_FONT_URL}) format('woff2');unicode-range:${accentUnicodeRange()};}`;
+// Every italic word of this page is drawn with the accent subset (src/lib/accent-font.ts; the
+// face and its preload are emitted by BaseLayout).
+for (const w of [accentWord, K.title[1], C.giant]) warnMissingAccent(w, `home ${lang}`);
 ---
-<!-- The title's accent word is the only above-the-fold text in Playfair italic: fetched late,
-     its swap shifted the hero (CLS 0.014 → 0.0005 once preloaded). Preload is body-ok.
-     It is a 3 KB subset holding only the page's italic glyphs (src/lib/accent-font.ts). -->
-<style is:inline set:html={accentFace}></style>
-<link rel="preload" as="font" type="font/woff2" crossorigin href={ACCENT_FONT_URL} />
 <script is:inline>
   // Before first paint: allow motion only when it is welcome, and size the hero under the nav.
   // The hero's large gradients join one frame after the first paint, so the title is never
@@ -175,11 +158,11 @@ const accentFace = `@font-face{font-family:'${ACCENT_FAMILY}';font-style:italic;
   <section class="hs-close" data-stage="close" aria-labelledby="hs-close-title">
     <div class="hs-close__grid">
       <div class="hs-close__col">
-        <p class="hs-eyebrow">{C.contact}</p>
-        <h2 id="hs-close-title" class="hs-close__title">{C.closeTitle[0]}<em class="hs-serif">{C.closeTitle[1]}</em>{C.closeTitle[2]}</h2>
-        <p class="hs-close__lede">{C.closeLede}</p>
+        <p class="hs-eyebrow">{K.eyebrow}</p>
+        <h2 id="hs-close-title" class="hs-close__title">{K.title[0]}<em class="hs-serif">{K.title[1]}</em>{K.title[2]}</h2>
+        <p class="hs-close__lede">{K.lede}</p>
         <div class="hs-close__cta">
-          <a class="hs-pill" href={mailto}>{C.writeEmail}</a>
+          <a class="hs-pill" href={mailto}>{K.writeEmail}</a>
           <a class="hs-pill hs-pill--ghost" href={SITE.linkedin} rel="noopener" target="_blank">LinkedIn ↗</a>
         </div>
       </div>
@@ -189,7 +172,7 @@ const accentFace = `@font-face{font-family:'${ACCENT_FAMILY}';font-style:italic;
           <canvas class="hs-gl" data-gl="close"></canvas>
         </div>
         <div class="hs-panel__chip">
-          <span class="hs-mono hs-panel__label">( {C.email} )</span>
+          <span class="hs-mono hs-panel__label">( {K.email} )</span>
           <a class="hs-mono hs-panel__addr" href={mailto}>{SITE.email}</a>
           <button type="button" class="hs-copy" data-copy={SITE.email} data-done={t.copiedCode} hidden>{t.copyCode}</button>
         </div>

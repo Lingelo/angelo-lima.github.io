@@ -1,7 +1,12 @@
 ---
+// One tag page (/tag/<slug>/, /en/tag/<slug>/): the page band (h1 unchanged, "Exploration", the
+// tag name in the gold italic under it), the other tags, then this tag's articles as the same
+// cards as the home and the paginated pages (PostCard).
 import { tagUrl, type Lang } from '../site';
-import { postUrl, formatDate, type Post } from '../lib/posts';
+import { type Post } from '../lib/posts';
 import type { TagGroup } from '../lib/tags';
+import PageBand from './PageBand.astro';
+import PostCard from './PostCard.astro';
 
 interface Props {
   lang: Lang;
@@ -12,16 +17,21 @@ interface Props {
 const { lang, tag, allGroups, posts } = Astro.props as Props;
 const count = String(allGroups.length).padStart(3, '0');
 const tagsHome = lang === 'en' ? '/en/tags/' : '/tags/';
+const en = lang === 'en';
+// The first row of cards is on screen at load (desktop: 3 per row): no lazy loading there.
+const EAGER = 3;
 ---
 <main class="tags-page">
-  <div class="tags-container">
-    <div class="tags-header">
-      <h1 class="tags-page-title">Exploration</h1>
-    </div>
-
+  <PageBand
+    title="Exploration"
+    eyebrow="Tag"
+    line={tag}
+    subtitle={`${posts.length} ${posts.length > 1 ? 'articles' : 'article'}`}
+  />
+  <div class="tags-container tags-container-banded">
     <div class="taxonomy-section">
       <div class="taxonomy-header">
-        <span class="label-caps taxonomy-label">{lang === 'en' ? 'Taxonomy / Taxonomie' : 'Taxonomie'}</span>
+        <span class="label-caps taxonomy-label">{en ? 'Taxonomy / Taxonomie' : 'Taxonomie'}</span>
         <span class="label-caps taxonomy-count">{count}</span>
       </div>
       <div class="taxonomy-grid">
@@ -36,29 +46,19 @@ const tagsHome = lang === 'en' ? '/en/tags/' : '/tags/';
     <div class="filtered-articles">
       <div class="filtered-header">
         <span class="label-caps filtered-label">
-          {lang === 'en' ? 'Filtered / Filtré :' : 'Filtré :'}
+          {en ? 'Filtered / Filtré :' : 'Filtré :'}
           <span class="filtered-tag-name">{tag.toUpperCase()}</span>
         </span>
-        <span class="label-caps filtered-count">{posts.length} {lang === 'en' ? 'Entries' : 'Entrées'}</span>
+        <span class="label-caps filtered-count">{posts.length} {en ? 'Entries' : 'Entrées'}</span>
       </div>
 
-      <ul class="tag-articles-list" role="list">
-        {posts.map((post) => (
-          <li class="tag-article-item" role="listitem">
-            <a href={postUrl(post)} class="tag-article-link">
-              <div class="tag-article-date">
-                <span class="tag-article-bullet label-caps">-</span>
-                <span class="label-caps tag-article-date-text">{formatDate(post.data.date, lang).toUpperCase()}</span>
-              </div>
-              <h3 class="tag-article-title">{post.data.title}</h3>
-            </a>
-          </li>
-        ))}
+      <ul class="posts-list" role="list">
+        {posts.map((post, i) => <PostCard lang={lang} post={post} eager={i < EAGER} />)}
       </ul>
     </div>
 
     <nav class="tags-nav" aria-label="Navigation tags">
-      <a href={tagsHome} class="tags-back-link label-caps">{lang === 'en' ? '← All Tags' : '← Tous les tags'}</a>
+      <a href={tagsHome} class="tags-back-link label-caps">{en ? '← All Tags' : '← Tous les tags'}</a>
     </nav>
   </div>
 </main>

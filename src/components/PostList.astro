@@ -2,8 +2,9 @@
 // The article list shared by the home page and the paginated pages (/page/N/): the featured
 // (latest) post, one page of cards, and the pagination. One source for the cards.
 import { SITE, I18N, type Lang } from '../site';
-import { postUrl, formatDate, excerpt, type Post } from '../lib/posts';
+import { postUrl, excerpt, type Post } from '../lib/posts';
 import Pagination from './Pagination.astro';
+import PostCard from './PostCard.astro';
 
 interface Props {
   lang: Lang;
@@ -72,30 +73,7 @@ const wrapProps = anchorTop ? { id: 'recent', class: 'hs-list' } : {};
     )}
 
     <ul class="posts-list" role="list">
-      {pagePosts.map((post) => {
-        const img = post.data.thumbnail ?? post.data.cover;
-        return (
-          <li class="post-preview" role="listitem">
-            <a href={postUrl(post)} class="post-card-link">
-              {img && (
-                <div class="post-image-wrap">
-                  <img src={img} alt={post.data.title} class="post-card-img" loading="lazy" width="300" height="200" />
-                </div>
-              )}
-              <div class="post-card-body">
-                <div class="post-card-meta">
-                  {post.data.tags[0] && (
-                    <span class="post-card-tag label-caps chip-bullet">{post.data.tags[0]}</span>
-                  )}
-                  <span class="post-card-date label-caps">{formatDate(post.data.date, lang)}</span>
-                </div>
-                <h2 class="post-card-title">{post.data.title}</h2>
-                <p class="post-card-excerpt">{excerpt(post, 25)}</p>
-              </div>
-            </a>
-          </li>
-        );
-      })}
+      {pagePosts.map((post) => <PostCard lang={lang} post={post} />)}
     </ul>
 
     <Pagination lang={lang} currentPage={currentPage} totalPages={totalPages} />
