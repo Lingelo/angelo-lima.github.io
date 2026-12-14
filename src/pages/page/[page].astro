@@ -23,6 +23,7 @@ const { posts, page } = Astro.props as { posts: any[]; page: number };
   canonical={`/page/${page}/`}
   type="website"
   active="blog"
+  preloadAccent
   altUrl="/en/"
   alternates={[
     { hreflang: 'fr', href: `/page/${page}/` },

@@ -1,0 +1,31 @@
+---
+// One article card: the home, the paginated pages (/page/N/) and the tag pages all render this.
+import type { Lang } from '../site';
+import { postUrl, formatDate, excerpt, type Post } from '../lib/posts';
+
+interface Props {
+  lang: Lang;
+  post: Post;
+}
+const { lang, post } = Astro.props as Props;
+const img = post.data.thumbnail ?? post.data.cover;
+---
+<li class="post-preview" role="listitem">
+  <a href={postUrl(post)} class="post-card-link">
+    {img && (
+      <div class="post-image-wrap">
+        <img src={img} alt={post.data.title} class="post-card-img" loading="lazy" width="300" height="200" />
+      </div>
+    )}
+    <div class="post-card-body">
+      <div class="post-card-meta">
+        {post.data.tags[0] && (
+          <span class="post-card-tag label-caps chip-bullet">{post.data.tags[0]}</span>
+        )}
+        <span class="post-card-date label-caps">{formatDate(post.data.date, lang)}</span>
+      </div>
+      <h2 class="post-card-title">{post.data.title}</h2>
+      <p class="post-card-excerpt">{excerpt(post, 25)}</p>
+    </div>
+  </a>
+</li>

@@ -1,0 +1,30 @@
+---
+// Compact version of the home's closing contact panel, shown above the site footer on every page
+// but the home (which has the full WebGL panel). Static: a CSS gradient, no script.
+// GitHub, RSS and Ko-fi stay in the site footer just below; only the contact actions live here.
+import { SITE, type Lang } from '../site';
+import { CONTACT } from '../lib/contact';
+import { warnMissingAccent } from '../lib/accent-font';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props as Props;
+const K = CONTACT[lang];
+const mailto = `mailto:${SITE.email}`;
+warnMissingAccent(K.title[1], `contact strip ${lang}`);
+---
+<section class="contact-strip" aria-labelledby="contact-strip-title">
+  <div class="contact-strip-inner">
+    <div class="contact-strip-text">
+      <p class="contact-strip-eyebrow">{K.eyebrow}</p>
+      <h2 id="contact-strip-title" class="contact-strip-title">{K.title[0]}<em class="accent-word">{K.title[1]}</em>{K.title[2]}</h2>
+      <p class="contact-strip-lede">{K.lede}</p>
+    </div>
+    <div class="contact-strip-actions">
+      <a class="cta-pill" href={mailto}>{K.writeEmail}</a>
+      <a class="cta-pill cta-pill-ghost" href={SITE.linkedin} rel="noopener" target="_blank">LinkedIn ↗</a>
+      <a class="contact-strip-addr" href={mailto}>{SITE.email}</a>
+    </div>
+  </div>
+</section>

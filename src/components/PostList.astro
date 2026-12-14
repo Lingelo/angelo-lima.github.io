@@ -1,0 +1,82 @@
+---
+// The article list shared by the home page and the paginated pages (/page/N/): the featured
+// (latest) post, one page of cards, and the pagination. One source for the cards.
+import { SITE, I18N, type Lang } from '../site';
+import { postUrl, excerpt, type Post } from '../lib/posts';
+import Pagination from './Pagination.astro';
+import PostCard from './PostCard.astro';
+
+interface Props {
+  lang: Lang;
+  posts: Post[]; // full sorted list (newest first) for this language
+  currentPage: number; // 1-based
+  /** Home page: the #recent anchor wraps the whole list (featured post included), not just the grid. */
+  anchorTop?: boolean;
+}
+const { lang, posts, currentPage, anchorTop = false } = Astro.props as Props;
+const t = I18N[lang];
+const perPage = SITE.postsPerPage;
+
+const featured = posts[0];
+const rest = posts.slice(1);
+const totalPages = Math.max(1, Math.ceil(rest.length / perPage));
+const pagePosts = rest.slice((currentPage - 1) * perPage, currentPage * perPage);
+const featuredImg = featured?.data.thumbnail ?? featured?.data.cover;
+const Wrap = anchorTop ? 'div' : Fragment;
+const wrapProps = anchorTop ? { id: 'recent', class: 'hs-list' } : {};
+---
+<Wrap {...wrapProps}>
+{featured && (
+  <section class="featured-post-section">
+    <div class="home-container">
+      <div class="featured-post-grid">
+        <div class="featured-post-content">
+          <div class="featured-label">
+            <span class="label-caps chip-bullet">{t.featured}</span>
+          </div>
+          <h2 class="featured-post-title">{featured.data.title}</h2>
+          {featured.data.subtitle ? (
+            <p class="featured-post-subtitle">{featured.data.subtitle}</p>
+          ) : (
+            <p class="featured-post-excerpt">{excerpt(featured, 30)}</p>
+          )}
+          <a href={postUrl(featured)} class="featured-post-btn">{t.readEssay}</a>
+        </div>
+        <div class="featured-post-image-wrap">
+          {featuredImg ? (
+            <a href={postUrl(featured)}>
+              <img src={featuredImg} alt={featured.data.title} class="featured-post-img" loading="lazy" />
+            </a>
+          ) : (
+            <div class="featured-post-img-placeholder"></div>
+          )}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="home-container"><hr class="section-divider" /></div>
+)}
+
+<section class="recent-posts-section">
+  <div class="home-container">
+    {anchorTop ? (
+      <div class="recent-posts-header">
+        <h3 class="section-title">{t.recent}</h3>
+        <a href={lang === 'en' ? '/en/tags/' : '/tags/'} class="view-all-link">{t.viewAll}</a>
+      </div>
+    ) : (
+      <div class="recent-posts-header" id="recent" style="scroll-margin-top: 6rem;">
+        <h3 class="section-title">{t.recent}</h3>
+        <a href={lang === 'en' ? '/en/tags/' : '/tags/'} class="view-all-link">{t.viewAll}</a>
+      </div>
+    )}
+
+    <ul class="posts-list" role="list">
+      {pagePosts.map((post) => <PostCard lang={lang} post={post} />)}
+    </ul>
+
+    <Pagination lang={lang} currentPage={currentPage} totalPages={totalPages} />
+  </div>
+</section>
+</Wrap>

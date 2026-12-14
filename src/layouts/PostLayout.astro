@@ -94,13 +94,13 @@ const faqJsonLd =
   altUrl={altUrl}
   breadcrumb={breadcrumb}
 >
-  <div class="reading-progress" id="reading-progress"></div>
+  <div class="reading-progress" id="reading-progress" aria-hidden="true"></div>
 
   <main class="post-main">
     <header class="post-header">
       <div class="post-header-container">
         <div class="post-header-content">
-          <nav class="post-breadcrumb" aria-label="Breadcrumb">
+          <nav class="post-breadcrumb" aria-label={lang === 'en' ? 'Breadcrumb' : "Fil d'Ariane"}>
             <a href={homeUrl(lang)} class="breadcrumb-link label-caps">← Blog</a>
             <span class="breadcrumb-sep">/</span>
             <span class="label-caps">{lang.toUpperCase()}</span>
@@ -207,7 +207,7 @@ const faqJsonLd =
 
     <div class="post-pagination-wrapper">
       <div class="article-layout-inner">
-        <nav class="post-pagination" aria-label="Post navigation">
+        <nav class="post-pagination" aria-label={lang === 'en' ? 'Post navigation' : 'Navigation entre articles'}>
           {prev && (
             <a class="post-pagination-prev" href={postUrl(prev)}>
               <span class="label-caps">← {t.previous}</span>
@@ -262,13 +262,25 @@ const faqJsonLd =
   </script>
 
   <script is:inline>
-    window.addEventListener('scroll', function () {
-      var winScroll = document.body.scrollTop || document.documentElement.scrollTop;
-      var height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-      var scrolled = height > 0 ? (winScroll / height) * 100 : 0;
+    (function () {
+      // Thin gold bar: one transform write per frame, passive listener.
       var el = document.getElementById('reading-progress');
-      if (el) el.style.width = scrolled + '%';
-    });
+      if (!el) return;
+      var root = document.documentElement;
+      var queued = false;
+      function paint() {
+        queued = false;
+        var max = root.scrollHeight - root.clientHeight;
+        var p = max > 0 ? Math.min(1, Math.max(0, root.scrollTop / max)) : 0;
+        el.style.transform = 'scaleX(' + p + ')';
+      }
+      function onScroll() {
+        if (!queued) { queued = true; requestAnimationFrame(paint); }
+      }
+      window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('resize', onScroll, { passive: true });
+      paint();
+    })();
   </script>
 
   <style>

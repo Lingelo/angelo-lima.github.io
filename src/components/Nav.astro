@@ -27,7 +27,7 @@ const brand = lang === 'en' ? SITE.titleEn : SITE.title;
 
     <div class="site-nav-actions">
       <Search lang={lang} />
-      <div class="lang-switcher" aria-label="Language switcher">
+      <div class="lang-switcher" aria-label={lang === 'en' ? 'Language switcher' : 'Choix de la langue'}>
         <div class="lang-toggle">
           {lang === 'en' ? (
             <>
@@ -44,7 +44,7 @@ const brand = lang === 'en' ? SITE.titleEn : SITE.title;
           )}
         </div>
       </div>
-      <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle menu" aria-expanded="false">
+      <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label={lang === 'en' ? 'Toggle menu' : 'Ouvrir ou fermer le menu'} aria-expanded="false">
         <span class="hamburger-icon">&#9776;</span>
       </button>
     </div>

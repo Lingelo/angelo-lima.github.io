@@ -25,6 +25,9 @@
   --font-serif: 'Playfair Display', Georgia, serif;
   --font-sans: 'Geist', 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  /* Gold italic accents: a small subset first (AccentFont.astro, src/lib/accent-font.ts), full face after. */
+  --font-accent: 'Playfair Display Accent', 'Playfair Display', Georgia, serif;
+  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Spacing */
   --container-max: 1280px;
@@ -572,15 +575,19 @@ tbody td code {
    READING PROGRESS BAR
    ============================================================ */
 
+/* Reading progress (articles): a thin gold line over the sticky nav. Scaled, not resized, so a
+   scroll never triggers layout; driven by a passive listener + rAF in PostLayout. */
 .reading-progress {
   position: fixed;
   top: 0;
   left: 0;
+  width: 100%;
   height: 2px;
-  background: var(--color-primary-dim);
-  width: 0%;
+  background: linear-gradient(to right, var(--color-primary-dim), var(--color-primary));
+  transform: scaleX(0);
+  transform-origin: 0 50%;
   z-index: 100;
-  transition: width 0.1s linear;
+  pointer-events: none;
 }
 
 /* ============================================================
@@ -594,37 +601,6 @@ tbody td code {
 }
 
 /* Hero section */
-.home-hero {
-  padding: var(--stack-xl) 0;
-  border-bottom: 1px solid var(--color-surface-variant);
-}
-
-.home-hero-content {
-  max-width: 800px;
-}
-
-.home-hero-title {
-  font-family: var(--font-serif);
-  font-size: clamp(2.5rem, 6vw, 4.5rem);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--color-on-surface);
-  line-height: 1.1;
-  margin-bottom: 1.5rem;
-}
-
-.home-hero-accent {
-  color: var(--color-primary-dim);
-}
-
-.home-hero-subtitle {
-  font-family: var(--font-sans);
-  font-size: 1.125rem;
-  line-height: 2;
-  color: var(--color-secondary);
-  max-width: 600px;
-  margin-bottom: 0;
-}
 
 /* Featured post */
 .featured-post-section {
@@ -776,6 +752,13 @@ tbody td code {
   display: block;
   color: inherit;
   text-decoration: none;
+  transition: transform 0.35s var(--ease-out-soft);
+}
+
+/* Hover / keyboard focus: the card lifts a little and its image wakes up. */
+.post-card-link:hover,
+.post-card-link:focus-visible {
+  transform: translateY(-4px);
 }
 
 .post-card-link:hover {
@@ -786,6 +769,7 @@ tbody td code {
   overflow: hidden;
   margin-bottom: 1.25rem;
   aspect-ratio: 16 / 9;
+  border-radius: 4px;
 }
 
 .post-card-img {
@@ -793,11 +777,13 @@ tbody td code {
   height: 100%;
   object-fit: cover;
   filter: grayscale(30%) opacity(0.7);
-  transition: filter 0.5s ease;
+  transition: filter 0.5s ease, transform 0.6s var(--ease-out-soft);
 }
 
-.post-card-link:hover .post-card-img {
+.post-card-link:hover .post-card-img,
+.post-card-link:focus-visible .post-card-img {
   filter: grayscale(0%) opacity(1);
+  transform: scale(1.04);
 }
 
 .post-card-body {
@@ -816,8 +802,9 @@ tbody td code {
   color: var(--color-on-surface-variant);
 }
 
+/* Was the border colour (#353534, 1.5:1 on the ground): now readable (AA). */
 .post-card-date {
-  color: var(--color-surface-variant);
+  color: rgba(229, 226, 225, 0.72);
 }
 
 .post-card-title {
@@ -830,7 +817,8 @@ tbody td code {
   transition: color 0.2s ease;
 }
 
-.post-card-link:hover .post-card-title {
+.post-card-link:hover .post-card-title,
+.post-card-link:focus-visible .post-card-title {
   color: var(--color-primary-dim);
 }
 
@@ -898,14 +886,24 @@ tbody td code {
   font-size: 12px;
 }
 
+/* Article meta in the home's eyebrow style: mono, wide tracking, gold labels. */
+.post-breadcrumb .label-caps {
+  letter-spacing: 0.16em;
+}
+.post-breadcrumb > span.label-caps {
+  color: var(--color-primary);
+}
+
 /* Post title */
+/* Same type as the home title (family, weight, tracking, ink), at the article's own size. */
 .post-title {
   font-family: var(--font-serif);
   font-size: clamp(2rem, 5vw, 4rem);
   font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--color-on-surface);
-  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: #f5f2ee;
+  line-height: 1.08;
+  text-wrap: balance;
   text-align: center;
   margin-bottom: 1.5rem;
 }
@@ -969,7 +967,8 @@ tbody td code {
 }
 
 .sidebar-label {
-  color: var(--color-secondary);
+  color: var(--color-primary);
+  letter-spacing: 0.16em;
   display: block;
 }
 
@@ -1484,12 +1483,6 @@ tbody td code {
   padding: 0 var(--margin-desktop);
 }
 
-.page-header {
-  margin-bottom: var(--stack-md);
-  padding-bottom: var(--stack-md);
-  border-bottom: 1px solid var(--color-surface-variant);
-}
-
 .page-title {
   font-family: var(--font-serif);
   font-size: clamp(2rem, 5vw, 3.5rem);
@@ -1663,66 +1656,6 @@ tbody td code {
 }
 
 .filtered-count {
-  color: var(--color-primary-dim);
-}
-
-.tag-articles-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.tag-article-item {
-  border-top: 1px solid var(--color-surface-low);
-  transition: border-color 0.2s ease;
-}
-
-.tag-article-item:hover {
-  border-top-color: var(--color-surface-variant);
-}
-
-.tag-article-link {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 1.5rem;
-  align-items: center;
-  padding: 1.25rem 0;
-  color: inherit;
-  text-decoration: none;
-  transition: color 0.2s ease;
-}
-
-.tag-article-link:hover {
-  color: var(--color-primary-dim);
-}
-
-.tag-article-date {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-shrink: 0;
-}
-
-.tag-article-bullet {
-  color: var(--color-outline);
-}
-
-.tag-article-date-text {
-  color: var(--color-outline);
-  white-space: nowrap;
-}
-
-.tag-article-title {
-  font-family: var(--font-serif);
-  font-size: 1.125rem;
-  font-weight: 500;
-  color: var(--color-on-surface);
-  margin-bottom: 0;
-  line-height: 1.4;
-  transition: color 0.2s ease;
-}
-
-.tag-article-link:hover .tag-article-title {
   color: var(--color-primary-dim);
 }
 
@@ -2059,18 +1992,6 @@ tbody td code {
     padding: 0 var(--margin-mobile);
   }
 
-  .home-hero {
-    padding: 3rem 0;
-  }
-
-  .home-hero-title {
-    font-size: 2.5rem;
-  }
-
-  .home-hero-subtitle {
-    font-size: 1rem;
-  }
-
   .featured-post-grid {
     grid-template-columns: 1fr;
     gap: 1.5rem;
@@ -2150,11 +2071,6 @@ tbody td code {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .tag-article-link {
-    grid-template-columns: 1fr;
-    gap: 0.5rem;
-  }
-
   .site-footer-inner {
     flex-direction: column;
     align-items: flex-start;
@@ -2182,10 +2098,6 @@ tbody td code {
    ============================================================ */
 
 @media (max-width: 480px) {
-  .home-hero-title {
-    font-size: 2rem;
-  }
-
   .featured-post-title {
     font-size: 1.5rem;
   }
@@ -2439,5 +2351,234 @@ pre.highlight {
   .post-support {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+/* ============================================================
+   SHARED HOME LOOK (page bands, contact strip, CTA pills)
+   The home's gold light and type, static: no script, no canvas.
+   Bands: tag pages, tag index, /page/N/, about, 404 (PageBand.astro).
+   Contact strip: every page but the home (ContactStrip.astro).
+   ============================================================ */
+
+/* Gold italic accent word (subset font, see --font-accent). */
+.accent-word {
+  font-family: var(--font-accent);
+  font-style: italic;
+  font-weight: 500;
+  color: var(--color-primary);
+  padding-right: 0.04em; /* italic overhang */
+}
+
+/* --- Page band --- */
+.page-band {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-bottom: 1px solid var(--color-surface-variant);
+  /* One radial pool + one linear warm-up. Each extra radial layer cost ~15 ms of
+     first paint in software raster (measured); this pair matches the base FCP. */
+  background:
+    radial-gradient(ellipse 45% 80% at 85% 0%, rgba(242, 202, 80, 0.26), transparent 70%),
+    linear-gradient(160deg, var(--color-bg) 45%, #1d1608 80%, #2a1a0a);
+}
+.page-band-inner {
+  box-sizing: border-box;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: clamp(2.5rem, 7vh, 4.5rem) var(--margin-desktop) clamp(2rem, 5vh, 3.25rem);
+}
+.page-band-narrow .page-band-inner {
+  /* Lines up with the 768 px text column of .page-container. */
+  max-width: calc(768px + 2 * var(--margin-desktop));
+}
+.page-band-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  color: var(--color-primary);
+  margin: 0 0 0.9rem;
+}
+.page-band-title {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: clamp(2.3rem, 5.4vw, 4.4rem);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  color: #f5f2ee;
+  text-wrap: balance;
+  margin: 0;
+}
+.page-band-line {
+  display: block;
+  font-size: clamp(2rem, 4.6vw, 3.8rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin: 0.1em 0 0;
+}
+.page-band-subtitle {
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.7;
+  color: rgba(245, 242, 238, 0.82);
+  max-width: 42rem;
+  margin: 1rem 0 0;
+}
+/* Content right under the band. */
+.page-main-banded {
+  padding-top: 0;
+}
+.page-main-banded .page-band {
+  margin-bottom: var(--stack-md);
+}
+.tags-container-banded {
+  padding-top: var(--stack-md);
+  padding-bottom: var(--stack-md);
+}
+/* The band's bottom border already separates: no second rule right under it. */
+.tags-container-banded .taxonomy-section {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* --- CTA pills (as on the home) --- */
+.cta-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  padding: 0.7rem 1.35rem;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: #131313 !important;
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none !important;
+  transition: background-color 0.2s ease, transform 0.25s var(--ease-out-soft);
+}
+.cta-pill:hover {
+  background: #f7d873;
+  transform: translateY(-1px);
+}
+.cta-pill-ghost {
+  background: rgba(19, 19, 19, 0.7);
+  color: #f5f2ee !important;
+  box-shadow: inset 0 0 0 1px rgba(242, 202, 80, 0.5);
+}
+.cta-pill-ghost:hover {
+  background: linear-gradient(rgba(242, 202, 80, 0.14), rgba(242, 202, 80, 0.14)), rgba(19, 19, 19, 0.7);
+}
+.cta-pill:focus-visible,
+.contact-strip-addr:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+/* --- Contact strip (compact version of the home's closing panel) --- */
+.contact-strip {
+  border-top: 1px solid var(--color-surface-variant);
+  background:
+    radial-gradient(ellipse 40% 90% at 88% 20%, rgba(242, 202, 80, 0.2), transparent 70%),
+    linear-gradient(200deg, #100f0e 50%, #1d1608 85%, #2a1a0a);
+}
+.contact-strip-inner {
+  box-sizing: border-box;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 3rem var(--margin-desktop);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem 3rem;
+}
+.contact-strip-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+  margin: 0 0 0.6rem;
+}
+.contact-strip-title {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  color: #f5f2ee;
+  margin: 0;
+}
+.contact-strip-lede {
+  margin: 0.6rem 0 0;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  color: rgba(229, 226, 225, 0.72);
+}
+.contact-strip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+.contact-strip-addr {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  color: rgba(245, 242, 238, 0.85) !important;
+  text-decoration: underline;
+  text-decoration-color: rgba(242, 202, 80, 0.45);
+  text-underline-offset: 4px;
+}
+.contact-strip-addr:hover {
+  color: var(--color-primary) !important;
+}
+
+@media (max-width: 768px) {
+  .page-band-inner {
+    padding: 2rem var(--margin-mobile) 1.75rem;
+  }
+  .page-band-narrow .page-band-inner {
+    max-width: none;
+  }
+  .page-band-title {
+    font-size: clamp(2rem, 9vw, 2.75rem);
+  }
+  .page-band-line {
+    font-size: clamp(1.9rem, 8.5vw, 2.6rem);
+  }
+  .page-band-subtitle {
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+  .page-main-banded .page-band {
+    margin-bottom: 2rem;
+  }
+  .tags-container-banded {
+    padding-top: 2rem;
+  }
+  .contact-strip-inner {
+    padding: 2.25rem var(--margin-mobile);
+  }
+  .contact-strip-actions {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta-pill,
+  .post-card-link,
+  .post-card-img {
+    transition: none;
+  }
+  .post-card-link:hover,
+  .post-card-link:focus-visible,
+  .post-card-link:hover .post-card-img,
+  .post-card-link:focus-visible .post-card-img {
+    transform: none;
   }
 }

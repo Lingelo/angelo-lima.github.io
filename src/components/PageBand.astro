@@ -1,0 +1,39 @@
+---
+// Page header band shared by the list and profile pages (tag pages, tag index, /page/N/, about,
+// 404): the home's gold light as a fixed CSS gradient, the page title in the home's type.
+// The h1 text is exactly `title`: `accent` only wraps one of its words in the gold italic, so the
+// heading read by search engines and screen readers does not change. `line` is a separate gold
+// italic line under the title (the tag name on tag pages), outside the h1.
+import { warnMissingAccent } from '../lib/accent-font';
+
+interface Props {
+  title: string;
+  /** A word of `title` drawn in the gold italic (must appear in `title`). */
+  accent?: string;
+  eyebrow?: string;
+  /** Gold italic line under the title, not part of the h1. */
+  line?: string;
+  subtitle?: string;
+  /** `wide` lines up with the 1280 px list container, `narrow` with the 768 px text column. */
+  width?: 'wide' | 'narrow';
+}
+const { title, accent, eyebrow, line, subtitle, width = 'wide' } = Astro.props as Props;
+const at = accent ? title.lastIndexOf(accent) : -1;
+if (accent && at < 0) console.warn(`[page-band] accent "${accent}" is not in title "${title}"`);
+if (accent && at >= 0) warnMissingAccent(accent, `page band "${title}"`);
+if (line) warnMissingAccent(line, `page band "${title}"`);
+---
+<header class:list={['page-band', `page-band-${width}`, { 'page-band-has-line': !!line }]}>
+  <div class="page-band-inner">
+    {eyebrow && <p class="page-band-eyebrow">{eyebrow}</p>}
+    <h1 class="page-band-title">
+      {at >= 0 ? (
+        <>{title.slice(0, at)}<span class="accent-word">{accent}</span>{title.slice(at + accent!.length)}</>
+      ) : (
+        title
+      )}
+    </h1>
+    {line && <p class="page-band-line accent-word">{line}</p>}
+    {subtitle && <p class="page-band-subtitle">{subtitle}</p>}
+  </div>
+</header>

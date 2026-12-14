@@ -1,0 +1,188 @@
+---
+// Home page (page 1, FR and EN): a short animated hero, then the article list as on every other
+// page, then the blog's themes and a contact panel.
+//   1. Hero (one screen at most): a WebGL gradient behind the title; the title assembles on
+//      arrival and splits into layers while the first screen scrolls away.
+//   2. The article list: the same cards and pagination as /page/N/ (PostList), cards rising once.
+//   3. The themes, from real tags: a compact band of pills (tag + post count), a hairline drawing
+//      under them once when the band comes into view.
+//   4. A contact panel of moving light.
+// Everything is server-rendered HTML; the script only moves it. Without JavaScript, or with
+// prefers-reduced-motion, the CSS default is the complete static page.
+import { SITE, I18N, type Lang } from '../site';
+import { postUrl, type Post } from '../lib/posts';
+import { getThemes } from '../lib/themes';
+import { warnMissingAccent } from '../lib/accent-font';
+import { CONTACT } from '../lib/contact';
+import PostList from './PostList.astro';
+import '../styles/home-scroll.css';
+
+interface Props {
+  lang: Lang;
+  posts: Post[]; // all published posts of this language, newest first
+}
+const { lang, posts } = Astro.props as Props;
+const t = I18N[lang];
+const en = lang === 'en';
+
+const themes = await getThemes(lang);
+const latest = posts[0];
+const mailto = `mailto:${SITE.email}`;
+
+// Hero title: same text content as before ("Angélo Lima — Développeur augmenté"), split into
+// words so each can move on its own. The dash stays in the DOM for screen readers and SEO.
+const titleWords = en ? ['Angélo', 'Lima', 'AI-Augmented', 'Developer'] : ['Angélo', 'Lima', 'Développeur', 'augmenté'];
+const accentIndex = en ? 2 : 3;
+const accentWord = titleWords[accentIndex];
+// Where each word arrives from (in em of the title), and how it scales: the layers of the title.
+const ARRIVE = [
+  [-0.9, -0.55, 1.12],
+  [1.1, -0.75, 0.86],
+  [-0.8, 0.6, 0.9],
+  [0.55, 0.45, 1.14],
+];
+const word = (i: number) =>
+  `--i:${i};--ax:${ARRIVE[i][0]}em;--ay:${ARRIVE[i][1]}em;--as:${ARRIVE[i][2]}`;
+
+const C = en
+  ? {
+      eyebrow: 'Developer since 2013 · staff engineer · AI engineer',
+      sub: "I've been coding with AI agents since they first showed up. I write about what that really changes in the job, and sometimes about what made me want to do it.",
+      readLatest: 'Read the latest essay',
+      all: 'All articles',
+      cue: 'Articles',
+      themesTitle: "What you'll find on this blog",
+      articles: 'articles',
+      giant: 'write to me.',
+      giantLabel: 'Email Angélo Lima',
+    }
+  : {
+      eyebrow: 'Développeur depuis 2013 · staff engineer · AI engineer',
+      sub: "Je code avec des agents IA depuis qu'ils existent. J'écris sur ce que ça change vraiment dans le métier, et parfois sur ce qui m'a donné envie de le faire.",
+      readLatest: 'Lire le dernier article',
+      all: 'Tous les articles',
+      cue: 'Articles',
+      themesTitle: 'Ce que vous trouverez sur ce blog',
+      articles: 'articles',
+      giant: 'écris-moi.',
+      giantLabel: 'Écrire à Angélo Lima par e-mail',
+    };
+const K = CONTACT[lang];
+
+// Every italic word of this page is drawn with the accent subset (src/lib/accent-font.ts; the
+// face and its preload are emitted by BaseLayout).
+for (const w of [accentWord, K.title[1], C.giant]) warnMissingAccent(w, `home ${lang}`);
+---
+<script is:inline>
+  // Before first paint: allow motion only when it is welcome, and size the hero under the nav.
+  // The hero's large gradients join one frame after the first paint, so the title is never
+  // waiting on their rasterisation (measured: +76 ms LCP on desktop when painted together).
+  (function () {
+    var d = document.documentElement;
+    d.classList.add('hs-js');
+    var painted = function () {
+      d.classList.add('hs-painted');
+    };
+    try {
+      // The paint entry arrives once the first frame is on screen; rAF alone can run before it.
+      new PerformanceObserver(function (list, obs) {
+        if (list.getEntriesByName('first-contentful-paint').length) {
+          obs.disconnect();
+          setTimeout(painted, 0);
+        }
+      }).observe({ type: 'paint', buffered: true });
+    } catch (e) {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(painted);
+      });
+    }
+    setTimeout(painted, 1500); // never leave the hero without its light
+    var nav = document.querySelector('.site-nav');
+    if (nav) d.style.setProperty('--hs-nav-h', nav.offsetHeight + 'px');
+    if (window.matchMedia && !matchMedia('(prefers-reduced-motion: reduce)').matches) d.classList.add('hs-motion');
+  })();
+</script>
+
+<div class="hs-root" data-lang={lang}>
+  <!-- 1 · Hero -->
+  <section class="hs-hero" data-stage="hero" aria-labelledby="hs-title">
+    <div class="hs-hero__bg" aria-hidden="true">
+      <canvas class="hs-gl" data-gl="hero"></canvas>
+      <div class="hs-veil"></div>
+    </div>
+
+    <div class="hs-echoes" aria-hidden="true">
+      {[1, 2, 3].map((k) => <span class="hs-echo" style={`--k:${k}`}>{accentWord}</span>)}
+    </div>
+
+    <div class="hs-hero__inner">
+      <p class="hs-eyebrow hs-hero__fade">{C.eyebrow}</p>
+      <h1 id="hs-title" class="hs-title"><span class="hs-line"><span class="hs-w" style={word(0)}>{titleWords[0]}</span> <span class="hs-w" style={word(1)}>{titleWords[1]}</span></span><span class="hs-sr"> — </span><span class="hs-line"><span class:list={['hs-w', { 'hs-accent': accentIndex === 2 }]} style={word(2)}>{titleWords[2]}</span> <span class:list={['hs-w', { 'hs-accent': accentIndex === 3 }]} style={word(3)}>{titleWords[3]}</span></span></h1>
+      <p class="hs-hero__sub hs-hero__fade">{C.sub}</p>
+      <div class="hs-hero__cta hs-hero__fade">
+        {latest && <a class="hs-pill" href={postUrl(latest)}>{C.readLatest}</a>}
+        <a class="hs-pill hs-pill--ghost" href="#recent">{C.all}</a>
+      </div>
+    </div>
+
+    <!-- Decorative cue (the "All articles" link above is the keyboard and screen-reader path). -->
+    <a class="hs-cue" href="#recent" aria-hidden="true" tabindex="-1"><span>{C.cue}</span><i></i></a>
+  </section>
+
+  <!-- 2 · Articles: the same list as every paginated page -->
+  <PostList lang={lang} posts={posts} currentPage={1} anchorTop />
+
+  <!-- 3 · Themes -->
+  {themes.length > 0 && (
+    <section class="hs-themes" aria-labelledby="hs-themes-title">
+      <div class="hs-themes__inner">
+        <h2 id="hs-themes-title" class="hs-themes__title">{C.themesTitle}</h2>
+        <ul class="hs-topics">
+          {themes.map((th, i) => (
+            <li style={`--i:${i}`}>
+              <a class="hs-topic" href={th.url} title={th.subtitle || undefined}>
+                <span class="hs-topic__name">{th.tag}</span>
+                <span class="hs-topic__count">{th.count}<span class="hs-sr"> {C.articles}</span></span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <span class="hs-themes__rule" aria-hidden="true"></span>
+      </div>
+    </section>
+  )}
+
+  <!-- 4 · Contact -->
+  <section class="hs-close" data-stage="close" aria-labelledby="hs-close-title">
+    <div class="hs-close__grid">
+      <div class="hs-close__col">
+        <p class="hs-eyebrow">{K.eyebrow}</p>
+        <h2 id="hs-close-title" class="hs-close__title">{K.title[0]}<em class="hs-serif">{K.title[1]}</em>{K.title[2]}</h2>
+        <p class="hs-close__lede">{K.lede}</p>
+        <div class="hs-close__cta">
+          <a class="hs-pill" href={mailto}>{K.writeEmail}</a>
+          <a class="hs-pill hs-pill--ghost" href={SITE.linkedin} rel="noopener" target="_blank">LinkedIn ↗</a>
+        </div>
+      </div>
+
+      <div class="hs-panel">
+        <div class="hs-panel__bg" aria-hidden="true">
+          <canvas class="hs-gl" data-gl="close"></canvas>
+        </div>
+        <div class="hs-panel__chip">
+          <span class="hs-mono hs-panel__label">( {K.email} )</span>
+          <a class="hs-mono hs-panel__addr" href={mailto}>{SITE.email}</a>
+          <button type="button" class="hs-copy" data-copy={SITE.email} data-done={t.copiedCode} hidden>{t.copyCode}</button>
+        </div>
+        <a class="hs-giant" href={mailto} aria-label={`${C.giant} ${C.giantLabel}`}>
+          <span class="hs-giant__fit" aria-hidden="true">{[...C.giant].map((ch) => <span class="hs-ch">{ch}</span>)}</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  import { start } from '../scripts/home/main';
+  start();
+</script>
