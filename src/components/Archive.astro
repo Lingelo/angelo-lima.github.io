@@ -1,0 +1,188 @@
+---
+// The archive (/tags/ and /en/tags/): every published article on a timeline grouped by year, with
+// a theme filter and a year index.
+//   - Server-rendered and complete without JavaScript: every year and every article link is in the
+//     HTML, each theme pill is a link to its existing tag page (/tag/<slug>/).
+//   - src/scripts/archive.ts then turns the pills into a client-side filter (state announced, the
+//     year counts follow), draws the gold thread down the years once while scrolling, lets rows
+//     enter once, and marks the current year in the index.
+//   - prefers-reduced-motion: the same page, static (thread drawn, rows in place).
+// It renders the page body only: the pages wrap it in BaseLayout themselves, with the <head> the
+// tag index had (title, description, canonical, hreflang, breadcrumb). Not importing BaseLayout
+// here is deliberate: Astro names the CSS chunk shared by every page after the first page found
+// up BaseLayout's importers, sorted by path; a src/components/ importer sorts before
+// src/layouts/PageLayout.astro and renamed that chunk on all 189 pages.
+// Adds a CollectionPage/ItemList JSON-LD listing the articles (the existing ones are unchanged).
+// Row thumbnails are 192×128 WebP derived at build time from each post's existing image
+// (src/lib/thumbs.ts), lazy-loaded: the originals weigh up to 2.2 MB each.
+// Each tag label keeps its old anchor id (/tags/#IA, /tags/#Claude%20Code…): it now sits on the
+// theme pill, and the script applies that theme's filter on arrival.
+import PageBand from './PageBand.astro';
+import { SITE, type Lang } from '../site';
+import { postUrl, formatDate, isoDate } from '../lib/posts';
+import { getArchive, postTags } from '../lib/archive';
+import { accentDigitsFace, warnMissingAccent } from '../lib/accent-font';
+import { thumbSource, thumbUrl } from '../lib/thumbs';
+import '../styles/archive.css';
+
+interface Props {
+  lang: Lang;
+  title: string; // the page's <title> (JSON-LD name)
+  description: string;
+  canonical: string;
+}
+const { lang, title, description, canonical } = Astro.props as Props;
+const en = lang === 'en';
+const { total, firstYear, years, tags } = await getArchive(lang);
+
+const T = en
+  ? {
+      eyebrow: 'Blog index',
+      heading: 'The archive',
+      accent: 'archive',
+      since: 'since',
+      themes: (n: number) => (n === 1 ? 'theme' : 'themes'),
+      filterTitle: 'Filter by theme',
+      all: 'All',
+      years: 'Years',
+      one: 'article',
+      many: 'articles',
+      yearId: (y: number) => `year-${y}`,
+      statusAll: 'All articles: {n}',
+      status: '{n} {articles} tagged “{tag}”',
+      noJs: 'Each theme opens its own page.',
+    }
+  : {
+      eyebrow: 'Index du blog',
+      heading: 'Les archives',
+      accent: 'archives',
+      since: 'depuis',
+      themes: (n: number) => (n === 1 ? 'thème' : 'thèmes'),
+      filterTitle: 'Filtrer par thème',
+      all: 'Tous',
+      years: 'Années',
+      one: 'article',
+      many: 'articles',
+      yearId: (y: number) => `annee-${y}`,
+      statusAll: 'Tous les articles : {n}',
+      status: '{n} {articles} sur le thème « {tag} »',
+      noJs: 'Chaque thème ouvre sa page.',
+    };
+const word = (n: number) => (n === 1 ? T.one : T.many);
+const i18n = JSON.stringify({ one: T.one, many: T.many, status: T.status, statusAll: T.statusAll });
+for (const y of years) warnMissingAccent(String(y.year), `archive ${lang}`, true);
+
+const abs = (path: string) => new URL(path, Astro.site).href;
+const itemList = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: title,
+  description,
+  url: abs(canonical),
+  inLanguage: lang,
+  isPartOf: { '@type': 'WebSite', name: en ? SITE.titleEn : SITE.title, url: SITE.url },
+  mainEntity: {
+    '@type': 'ItemList',
+    numberOfItems: total,
+    itemListOrder: 'https://schema.org/ItemListOrderDescending',
+    itemListElement: years
+      .flatMap((y) => y.posts)
+      .map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: abs(postUrl(p)), name: p.data.title })),
+  },
+};
+const jsonLd = JSON.stringify(itemList).replace(/</g, '\\u003c');
+---
+<style is:inline set:html={accentDigitsFace()}></style>
+<script type="application/ld+json" set:html={jsonLd}></script>
+
+<main class="page-main page-main-banded ar" data-archive data-i18n={i18n}>
+  <PageBand title={T.heading} accent={T.accent} eyebrow={T.eyebrow} width="wide">
+    <p class="ar-summary">
+      <span class="ar-summary__n">{total}</span> {word(total)}
+      {firstYear && <>{`${T.since} `}<span class="ar-summary__n">{firstYear}</span></>}
+      <span class="ar-summary__sep" aria-hidden="true">·</span><span class="ar-sr">, </span>
+      <span class="ar-summary__n">{tags.length}</span> {T.themes(tags.length)}
+    </p>
+  </PageBand>
+
+  <div class="ar-wrap">
+    {tags.length > 0 && (
+      <section class="ar-filter" aria-labelledby="ar-filter-title">
+        <h2 id="ar-filter-title" class="ar-filter__title">{T.filterTitle}</h2>
+        <ul class="ar-topics">
+          <li hidden>
+            <button type="button" class="ar-topic" data-tag-all aria-pressed="true">
+              <span>{T.all}</span><span class="ar-topic__count">{total}<span class="ar-sr"> {word(total)}</span></span>
+            </button>
+          </li>
+          {tags.map((t) => (
+            <li id={t.tag}>
+              <a class="ar-topic" href={t.url} data-tag={t.tag}>
+                <span>{t.tag}</span><span class="ar-topic__count">{t.count}<span class="ar-sr"> {word(t.count)}</span></span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p class="ar-status" role="status" data-status>
+          <span class="ar-status__nojs">{T.noJs}</span>
+        </p>
+      </section>
+    )}
+
+    <div class="ar-layout">
+      <nav class="ar-index" aria-label={T.years}>
+        <ol>
+          {years.map((y) => (
+            <li data-year-link={y.year}>
+              <a href={`#${T.yearId(y.year)}`}>
+                <span class="ar-index__y">{y.year}</span>
+                <span class="ar-index__n"><span data-count>{y.posts.length}</span><span class="ar-sr"> <span data-word>{word(y.posts.length)}</span></span></span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <div class="ar-timeline">
+        <div class="ar-thread" aria-hidden="true"><span class="ar-thread__ink"></span></div>
+        {years.map((y) => (
+          <section class="ar-year" id={T.yearId(y.year)} data-year={y.year} aria-labelledby={`${T.yearId(y.year)}-t`}>
+            <header class="ar-year__head" data-reveal>
+              <h2 class="ar-year__title" id={`${T.yearId(y.year)}-t`}><span class="ar-year__num accent-word">{y.year}</span></h2>
+              <p class="ar-year__count"><span data-count>{y.posts.length}</span> <span data-word>{word(y.posts.length)}</span></p>
+            </header>
+            <ol class="ar-rows">
+              {y.posts.map((p) => {
+                const img = thumbUrl(thumbSource(p));
+                const ptags = postTags(p);
+                return (
+                  <li class="ar-row" data-tags={JSON.stringify(ptags)} data-reveal>
+                    <span class="ar-row__media">
+                      {img ? (
+                        <img src={img} alt="" width="96" height="64" loading="lazy" decoding="async" />
+                      ) : (
+                        <span class="ar-row__ph" aria-hidden="true"></span>
+                      )}
+                    </span>
+                    <span class="ar-row__body">
+                      <span class="ar-row__meta">
+                        <time datetime={isoDate(p.data.date)}>{formatDate(p.data.date, lang)}</time>
+                        {ptags.slice(0, 2).map((t) => <span class="ar-row__tag">{t}</span>)}
+                      </span>
+                      <a class="ar-row__link" href={postUrl(p)}>{p.data.title}</a>
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        ))}
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+  import { initArchive } from '../scripts/archive';
+  initArchive();
+</script>

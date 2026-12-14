@@ -1,20 +1,20 @@
 ---
-import PageLayout from '../../layouts/PageLayout.astro';
-import { getTagGroups } from '../../lib/tags';
-import { postUrl, formatDate, isoDate } from '../../lib/posts';
+// The archive: every article by year, with a theme filter (Archive.astro). The URL, <title>,
+// description, hreflang and breadcrumb are those of the former tag index.
+// BaseLayout is imported here, not in Archive.astro: see the note at the top of that component.
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Archive from '../../components/Archive.astro';
 
-const groups = await getTagGroups('fr');
+const title = 'Articles par Tags';
 const description =
   'Index complet des articles du blog organisés par tags : IA, Développement, Web, Tech, Personnel, Sécurité. Trouvez facilement les sujets qui vous intéressent.';
 ---
-<PageLayout
+<BaseLayout
   lang="fr"
-  title="Articles par Tags"
-  accent="Tags"
-  eyebrow="Index"
-  subtitle="Explorez les articles par thématique"
+  title={title}
   description={description}
   canonical="/tags/"
+  type="website"
   active="tags"
   altUrl="/en/tags/"
   breadcrumb={[{ name: 'Accueil', url: '/' }, { name: 'Tags', url: '/tags/' }]}
@@ -23,26 +23,7 @@ const description =
     { hreflang: 'x-default', href: '/tags/' },
     { hreflang: 'en', href: '/en/tags/' },
   ]}
+  preloadAccent
 >
-  {groups.map((g) => (
-    <a href={`#${g.tag}`} class="btn btn-primary tag-btn"><i class="fas fa-tag" aria-hidden="true"></i>&nbsp;{g.tag}&nbsp;({g.posts.length})</a>
-  ))}
-
-  <div id="full-tags-list">
-    {groups.map((g) => (
-      <>
-        <h2 id={g.tag} class="linked-section"><i class="fas fa-tag" aria-hidden="true"></i>&nbsp;{g.tag}&nbsp;({g.posts.length})</h2>
-        <div class="post-list">
-          {g.posts.map((post) => (
-            <div class="tag-entry">
-              <a href={postUrl(post)}>{post.data.title}</a>
-              <div class="entry-date">
-                <time datetime={isoDate(post.data.date)}>{formatDate(post.data.date, 'fr')}</time>
-              </div>
-            </div>
-          ))}
-        </div>
-      </>
-    ))}
-  </div>
-</PageLayout>
+  <Archive lang="fr" title={title} description={description} canonical="/tags/" />
+</BaseLayout>

@@ -36,7 +36,8 @@ src/
     ├── [lang]/[slug].astro        # every article, /fr/<slug>/ and /en/<slug>/
     ├── page/[page].astro          # FR pagination   + en/page/[page].astro
     ├── tag/[tag].astro            # FR tag pages     + en/tag/[tag].astro
-    ├── tags/index.astro           # FR tag index     + en/tags/index.astro
+    ├── tags/index.astro           # FR archive (Archive.astro) + en/tags/index.astro
+    ├── assets/thumbs/[name].webp.ts   # archive row thumbnails, derived at build (src/lib/thumbs.ts)
     ├── aboutme.astro, 404.astro, offline.astro
     ├── feed.xml.ts                # RSS feed
     └── llms.txt.ts, llms-full.txt.ts   # LLM-friendly site exports
@@ -75,7 +76,8 @@ Fields:
 - **Articles**: `/<lang>/<slug>/` via `src/pages/[lang]/[slug].astro` (the canonical URL is built in `postUrl()` in `src/lib/posts.ts`).
 - **Home**: `/` (FR) and `/en/`.
 - **Pagination**: `/page/2/`, `/en/page/2/`, … (6 posts per page, from `SITE.postsPerPage`).
-- **Tags**: `/tag/<tag-slug>/` and `/en/tag/<tag-slug>/`, plus index pages `/tags/` and `/en/tags/`.
+- **Tags**: `/tag/<tag-slug>/` and `/en/tag/<tag-slug>/`.
+- **Archive** (`/tags/`, `/en/tags/`, the "Archive" menu link): every article on a timeline by year, with a client-side theme filter (`src/components/Archive.astro`, `src/scripts/archive.ts`, `src/styles/archive.css`). Complete without JS; the old `/tags/#<Tag>` anchors still work and apply the filter. Its row thumbnails are 192×128 WebP generated from each post's `thumbnail`/`cover` (no file to add). The years use a digits-only face of the gold italic (`ACCENT_DIGITS` in `src/lib/accent-font.ts`), declared on that page only.
 - All canonical URLs keep a **trailing slash**.
 
 ### Bilingual System

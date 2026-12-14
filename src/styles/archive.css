@@ -1,0 +1,535 @@
+/* Archive page (/tags/, /en/tags/), ArchivePage.astro. Loaded on those two pages only.
+ *
+ * The default is the complete static page (no JavaScript, or prefers-reduced-motion): every year
+ * and row visible, the gold thread fully drawn.
+ *   - .ar-motion (set by src/scripts/archive.ts once it drives them): the rows' and years' "before"
+ *     states and the undrawn thread. Without the script they never apply. */
+
+.ar {
+  --ar-gold: var(--color-primary, #f2ca50);
+  --ar-gold-deep: var(--color-primary-dim, #d4af37);
+  --ar-ink: #131313;
+  --ar-text: #f5f2ee;
+  --ar-dim: rgba(229, 226, 225, 0.74);
+  --ar-line: var(--color-surface-variant, #353534);
+  --ar-nav-h: 4.5rem;
+  --ar-ease: var(--ease-out-soft, cubic-bezier(0.16, 1, 0.3, 1));
+  /* Timeline geometry: the thread sits at --ar-thread-x inside the timeline's left padding. */
+  --ar-gutter: 2.75rem;
+  --ar-thread-x: 0.45rem;
+  padding-bottom: var(--stack-lg, 5rem);
+}
+.ar [hidden] {
+  display: none !important;
+}
+.ar-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.ar a:focus-visible,
+.ar button:focus-visible {
+  outline: 2px solid var(--ar-gold);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* ------------------------------------------------------------ band figures */
+
+.ar-summary {
+  margin: 1.1rem 0 0;
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: rgba(245, 242, 238, 0.82);
+}
+.ar-summary__n {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  color: var(--ar-gold);
+  font-variant-numeric: tabular-nums;
+}
+.ar-summary__sep {
+  margin: 0 0.55em;
+  color: var(--ar-gold);
+}
+
+/* ------------------------------------------------------------ container */
+
+.ar-wrap {
+  box-sizing: border-box;
+  max-width: var(--container-max, 1280px);
+  margin: 0 auto;
+  padding: 0 var(--margin-desktop, 4rem);
+}
+
+/* ------------------------------------------------------------ theme filter (home pills) */
+
+.ar-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  margin-bottom: clamp(2.5rem, 5vw, 3.5rem);
+}
+.ar-filter__title {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  color: var(--ar-gold);
+  margin: 0;
+}
+.ar-topics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.ar-topics li {
+  margin: 0;
+  scroll-margin-top: calc(var(--ar-nav-h) + 1.5rem); /* legacy anchors (/tags/#IA) land on the pill */
+}
+.ar-topic {
+  position: relative; /* contains its .ar-sr text, which would otherwise escape the phone's scrolling row */
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  min-height: 2.5rem;
+  box-sizing: border-box;
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgba(242, 202, 80, 0.32);
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--ar-text) !important;
+  text-decoration: none !important;
+  cursor: pointer;
+  transition: background-color 0.25s, box-shadow 0.25s, color 0.25s, transform 0.35s var(--ar-ease);
+}
+.ar-topic__count {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--ar-gold);
+  font-variant-numeric: tabular-nums;
+}
+.ar-topic:hover,
+.ar-topic:focus-visible {
+  background-color: rgba(242, 202, 80, 0.1);
+  box-shadow: inset 0 0 0 1px var(--ar-gold);
+  transform: translateY(-2px);
+}
+.ar-topic[aria-pressed='true'] {
+  background: var(--ar-gold);
+  box-shadow: inset 0 0 0 1px var(--ar-gold);
+  color: var(--ar-ink) !important;
+}
+.ar-topic[aria-pressed='true'] .ar-topic__count {
+  color: var(--ar-ink);
+}
+.ar-status {
+  min-height: 1.4em;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  color: var(--ar-dim);
+}
+
+/* ------------------------------------------------------------ layout: year index + timeline */
+
+.ar-layout {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: clamp(2rem, 4vw, 4rem);
+  align-items: start;
+}
+
+/* Year index: sticky on desktop (nothing pinned, it only follows), a row of years on phones. */
+.ar-index {
+  position: sticky;
+  top: calc(var(--ar-nav-h) + 2rem);
+}
+.ar-index ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  border-left: 1px solid var(--ar-line);
+}
+.ar-index li {
+  margin: 0;
+}
+.ar-index a {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  padding: 0.45rem 0 0.45rem 1rem;
+  margin-left: -1px;
+  border-left: 2px solid transparent;
+  color: var(--ar-dim) !important;
+  text-decoration: none !important;
+  transition: color 0.2s, border-color 0.2s;
+}
+.ar-index__y {
+  font-family: var(--font-accent);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.ar-index__n {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+.ar-index a:hover,
+.ar-index a[aria-current] {
+  color: var(--ar-gold) !important;
+  border-left-color: var(--ar-gold);
+}
+
+/* ------------------------------------------------------------ timeline */
+
+.ar-timeline {
+  position: relative;
+  padding-left: var(--ar-gutter);
+  min-width: 0;
+}
+.ar-thread {
+  position: absolute;
+  left: var(--ar-thread-x);
+  top: 0.6rem;
+  bottom: 0;
+  width: 1px;
+  background: rgba(242, 202, 80, 0.16);
+}
+.ar-thread__ink {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, var(--ar-gold), var(--ar-gold-deep) 70%, rgba(212, 175, 55, 0.35));
+  transform-origin: top center;
+  will-change: transform;
+}
+
+.ar-year {
+  scroll-margin-top: calc(var(--ar-nav-h) + 1.25rem);
+}
+.ar-year + .ar-year {
+  margin-top: clamp(3rem, 6vw, 4.5rem);
+}
+.ar-year__head {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+/* The year's dot on the thread. */
+.ar-year__head::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--ar-thread-x) - var(--ar-gutter) - 6px);
+  top: 0.55em;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--ar-gold);
+  box-shadow: 0 0 0 5px var(--color-bg, #131313), 0 0 18px 4px rgba(242, 202, 80, 0.35);
+}
+.ar-year__title {
+  margin: 0;
+  font-size: clamp(3.4rem, 6.4vw, 5.75rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+.ar-year__num {
+  display: inline-block;
+}
+.ar-year__count {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ar-dim);
+}
+.ar-year__count [data-count] {
+  color: var(--ar-gold);
+}
+
+/* Rows: compact, two columns on wide screens (reading order stays newest → oldest, left to right). */
+.ar-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 2rem;
+}
+.ar-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.7rem 0.75rem 0.7rem 0.5rem;
+  border-bottom: 1px solid rgba(53, 53, 52, 0.7);
+  border-radius: 10px;
+  transition: background-color 0.25s;
+}
+.ar-row__media {
+  display: block;
+  width: 96px;
+  height: 64px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--color-surface-low, #1c1b1b);
+}
+.ar-row__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s var(--ar-ease);
+}
+.ar-row__ph {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(ellipse 80% 90% at 80% 10%, rgba(242, 202, 80, 0.35), transparent 70%), #1d1608;
+}
+.ar-row__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.ar-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  color: var(--ar-dim);
+}
+.ar-row__tag {
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(242, 202, 80, 0.3);
+  color: var(--ar-gold);
+  letter-spacing: 0.06em;
+  text-transform: none;
+}
+.ar-row__link {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--ar-text) !important;
+  text-decoration: none !important;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* The whole row is the link's hit area; the link alone is focusable and named by the title. */
+.ar-row__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+}
+.ar .ar-row__link:focus-visible {
+  outline: none;
+}
+.ar-row:focus-within {
+  outline: 2px solid var(--ar-gold);
+  outline-offset: 2px;
+}
+.ar-row:hover {
+  background-color: rgba(242, 202, 80, 0.06);
+}
+.ar-row:hover .ar-row__link {
+  color: var(--ar-gold) !important;
+}
+.ar-row:hover .ar-row__media img {
+  transform: scale(1.06);
+}
+
+@media (min-width: 1200px) {
+  .ar-rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ------------------------------------------------------------ motion (only once the script drives it) */
+
+.ar-motion .ar-thread__ink {
+  transform: scaleY(0);
+}
+.ar-motion [data-reveal] {
+  transition:
+    opacity 0.7s var(--ar-ease) var(--ar-d, 0ms),
+    transform 0.7s var(--ar-ease) var(--ar-d, 0ms),
+    background-color 0.25s;
+}
+.ar-motion .ar-row[data-reveal]:not(.is-in) {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+}
+/* The year types itself in: its digits are uncovered left to right. */
+.ar-motion .ar-year__num {
+  transition: clip-path 0.9s var(--ar-ease) 0.1s, transform 0.9s var(--ar-ease) 0.1s;
+}
+.ar-motion .ar-year__head:not(.is-in) .ar-year__num {
+  clip-path: inset(-0.2em 100% -0.2em 0);
+  transform: translate3d(-0.15em, 0, 0);
+}
+.ar-motion .ar-year__head.is-in .ar-year__num {
+  clip-path: inset(-0.2em -0.2em -0.2em 0);
+}
+.ar-motion .ar-year__head:not(.is-in) .ar-year__count {
+  opacity: 0;
+}
+.ar-motion .ar-year__count {
+  transition: opacity 0.6s var(--ar-ease) 0.45s;
+}
+
+/* ------------------------------------------------------------ tablet & phone */
+
+@media (max-width: 1023px) {
+  .ar-layout {
+    display: block;
+  }
+  .ar-index {
+    position: static;
+    margin: 0 0 2rem;
+  }
+  .ar-index ol {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    border-left: 0;
+  }
+  .ar-index a {
+    margin: 0;
+    padding: 0.45rem 1rem;
+    border: 0;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px var(--ar-line);
+    gap: 0.6rem;
+  }
+  .ar-index a:hover,
+  .ar-index a[aria-current] {
+    box-shadow: inset 0 0 0 1px var(--ar-gold);
+  }
+  .ar-index__y {
+    font-size: 1.3rem;
+  }
+}
+
+@media (max-width: 768px) {
+  .ar {
+    --ar-gutter: 1.6rem;
+    --ar-thread-x: 0.3rem;
+  }
+  .ar-wrap {
+    padding: 0 var(--margin-mobile, 1.5rem);
+  }
+  .ar-summary {
+    font-size: 1rem;
+  }
+  /* One scrolling row of pills (16 in English wrapped to 7 lines and pushed the years off screen).
+     The fade on the right edge says there is more. */
+  .ar-topics {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 calc(-1 * var(--margin-mobile, 1.5rem));
+    padding: 6px var(--margin-mobile, 1.5rem);
+    scroll-padding-inline: var(--margin-mobile, 1.5rem);
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--margin-mobile, 1.5rem), #000 calc(100% - 2.5rem), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--margin-mobile, 1.5rem), #000 calc(100% - 2.5rem), transparent);
+  }
+  .ar-topics::-webkit-scrollbar {
+    display: none;
+  }
+  .ar-topics li {
+    flex: none;
+  }
+  .ar-topic {
+    padding: 0.5rem 0.85rem;
+    font-size: 0.9rem;
+  }
+  .ar-topic:hover,
+  .ar-topic:focus-visible {
+    transform: none; /* the row clips vertically */
+  }
+  .ar-row {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 0.8rem;
+    padding: 0.65rem 0.25rem 0.65rem 0;
+  }
+  .ar-row__media {
+    width: 64px;
+    height: 43px;
+  }
+  /* One tag on phones keeps the date line on one line (a second tag wrapped it). */
+  .ar-row__meta {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .ar-row__tag + .ar-row__tag {
+    display: none;
+  }
+  .ar-row__link {
+    font-size: 0.95rem;
+  }
+  .ar-year__head::before {
+    width: 11px;
+    height: 11px;
+    left: calc(var(--ar-thread-x) - var(--ar-gutter) - 5px);
+    box-shadow: 0 0 0 4px var(--color-bg, #131313), 0 0 14px 3px rgba(242, 202, 80, 0.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ar-topic,
+  .ar-row,
+  .ar-row__media img,
+  .ar-index a {
+    transition: none;
+  }
+  .ar-topic:hover,
+  .ar-topic:focus-visible,
+  .ar-row:hover .ar-row__media img {
+    transform: none;
+  }
+}
