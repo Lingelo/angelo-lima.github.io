@@ -6,17 +6,15 @@ import { postUrl, formatDate, excerpt, type Post } from '../lib/posts';
 interface Props {
   lang: Lang;
   post: Post;
-  /** Above-the-fold cards (first row of a tag page) load their image eagerly. */
-  eager?: boolean;
 }
-const { lang, post, eager = false } = Astro.props as Props;
+const { lang, post } = Astro.props as Props;
 const img = post.data.thumbnail ?? post.data.cover;
 ---
 <li class="post-preview" role="listitem">
   <a href={postUrl(post)} class="post-card-link">
     {img && (
       <div class="post-image-wrap">
-        <img src={img} alt={post.data.title} class="post-card-img" loading={eager ? 'eager' : 'lazy'} width="300" height="200" />
+        <img src={img} alt={post.data.title} class="post-card-img" loading="lazy" width="300" height="200" />
       </div>
     )}
     <div class="post-card-body">

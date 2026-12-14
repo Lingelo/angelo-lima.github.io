@@ -2435,6 +2435,12 @@ pre.highlight {
 }
 .tags-container-banded {
   padding-top: var(--stack-md);
+  padding-bottom: var(--stack-md);
+}
+/* The band's bottom border already separates: no second rule right under it. */
+.tags-container-banded .taxonomy-section {
+  border-top: 0;
+  padding-top: 0;
 }
 
 /* --- CTA pills (as on the home) --- */
