@@ -4,13 +4,15 @@
 //   1. Hero (one screen at most): a WebGL gradient behind the title; the title assembles on
 //      arrival and splits into layers while the first screen scrolls away.
 //   2. The article list: the same cards and pagination as /page/N/ (PostList), cards rising once.
-//   3. The themes, from real tags, joined by a path that draws itself once when it comes into view.
+//   3. The themes, from real tags: a compact band of pills (tag + post count), a hairline drawing
+//      under them once when the band comes into view.
 //   4. A contact panel of moving light.
 // Everything is server-rendered HTML; the script only moves it. Without JavaScript, or with
 // prefers-reduced-motion, the CSS default is the complete static page.
 import { SITE, I18N, type Lang } from '../site';
 import { postUrl, type Post } from '../lib/posts';
 import { getThemes } from '../lib/themes';
+import { ACCENT_FAMILY, ACCENT_FONT_URL, accentUnicodeRange, missingAccentGlyphs } from '../lib/accent-font';
 import PostList from './PostList.astro';
 import '../styles/home-scroll.css';
 
@@ -77,35 +79,19 @@ const C = en
       email: 'E-mail',
     };
 
-// ---- Theme map geometry (computed at build time from the node count) ----
-const N = themes.length;
-// Desktop: a low serpentine, left to right; labels above the high nodes, below the low ones.
-const DW = 1200;
-const DH = 340;
-const YS = [250, 95, 235, 80, 260, 105, 225, 90];
-const dNodes = themes.map((_, i) => ({ x: N > 1 ? 90 + (i * (DW - 180)) / (N - 1) : DW / 2, y: YS[i % YS.length] }));
-// Phone: a narrow zigzag down the left edge, labels in a column to its right.
-const MW = 360;
-const STEP = 64;
-const MH = Math.max(1, N) * STEP;
-const mNodes = themes.map((_, i) => ({ x: i % 2 ? 58 : 22, y: STEP / 2 + i * STEP }));
-const legsOf = (nodes: { x: number; y: number }[], vertical: boolean) =>
-  nodes.slice(1).map((b, i) => {
-    const a = nodes[i];
-    if (vertical) {
-      const dy = (b.y - a.y) / 2;
-      return `M${a.x} ${a.y} C${a.x} ${a.y + dy} ${b.x} ${b.y - dy} ${b.x} ${b.y}`;
-    }
-    const dx = (b.x - a.x) / 2;
-    return `M${a.x} ${a.y} C${a.x + dx} ${a.y} ${b.x - dx} ${b.y} ${b.x} ${b.y}`;
-  });
-const dLegs = legsOf(dNodes, false);
-const mLegs = legsOf(mNodes, true);
-const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
+// Every italic word of this page is drawn with the accent subset (src/lib/accent-font.ts).
+// A missing glyph still renders (fallback to the full italic) but costs the 38.9 KB file again.
+const missing = missingAccentGlyphs(accentWord + C.closeTitle[1] + C.giant);
+if (missing.length) {
+  console.warn(`[home] ${lang}: italic glyphs missing from the accent font subset: ${JSON.stringify(missing.join(''))}. Add them to ACCENT_GLYPHS and run scripts/subset-accent-font.mjs.`);
+}
+const accentFace = `@font-face{font-family:'${ACCENT_FAMILY}';font-style:italic;font-weight:500;font-display:swap;src:url(${ACCENT_FONT_URL}) format('woff2');unicode-range:${accentUnicodeRange()};}`;
 ---
 <!-- The title's accent word is the only above-the-fold text in Playfair italic: fetched late,
-     its swap shifted the hero (CLS 0.014 → 0.0005 once preloaded). Preload is body-ok. -->
-<link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/fonts/nuFkD-vYSZviVYUb_rj3ij__anPXDTnogkk7yRZrPA.woff2" />
+     its swap shifted the hero (CLS 0.014 → 0.0005 once preloaded). Preload is body-ok.
+     It is a 3 KB subset holding only the page's italic glyphs (src/lib/accent-font.ts). -->
+<style is:inline set:html={accentFace}></style>
+<link rel="preload" as="font" type="font/woff2" crossorigin href={ACCENT_FONT_URL} />
 <script is:inline>
   // Before first paint: allow motion only when it is welcome, and size the hero under the nav.
   // The hero's large gradients join one frame after the first paint, so the title is never
@@ -166,41 +152,21 @@ const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
   <PostList lang={lang} posts={posts} currentPage={1} anchorTop />
 
   <!-- 3 · Themes -->
-  {N > 0 && (
-    <section class="hs-themes" aria-labelledby="hs-themes-title" style={`--n:${N}`}>
+  {themes.length > 0 && (
+    <section class="hs-themes" aria-labelledby="hs-themes-title">
       <div class="hs-themes__inner">
-        <header class="hs-themes__head">
-          <p class="hs-eyebrow">{t.topics}</p>
-          <h2 id="hs-themes-title" class="hs-h2">{C.themesTitle}</h2>
-        </header>
-
-        <div class="hs-map">
-          <svg class="hs-map__svg hs-map__svg--d" viewBox={`0 0 ${DW} ${DH}`} aria-hidden="true" focusable="false">
-            <g class="hs-map__ghost">{dLegs.map((d) => <path d={d} />)}</g>
-            <g class="hs-map__legs">{dLegs.map((d) => <path d={d} pathLength="1" />)}</g>
-          </svg>
-          <svg class="hs-map__svg hs-map__svg--m" viewBox={`0 0 ${MW} ${MH}`} aria-hidden="true" focusable="false">
-            <g class="hs-map__ghost">{mLegs.map((d) => <path d={d} />)}</g>
-            <g class="hs-map__legs">{mLegs.map((d) => <path d={d} pathLength="1" />)}</g>
-          </svg>
-
-          <ol class="hs-nodes">
-            {themes.map((th, i) => (
-              <li
-                class:list={['hs-node', dNodes[i].y < DH / 2 ? 'is-up' : 'is-down']}
-                style={`--i:${i};--x:${pct(dNodes[i].x, DW)};--y:${pct(dNodes[i].y, DH)};--mx:${pct(mNodes[i].x, MW)};--my:${pct(mNodes[i].y, MH)}`}
-              >
-                <a href={th.url} title={th.subtitle || undefined}>
-                  <span class="hs-node__dot" aria-hidden="true"></span>
-                  <span class="hs-node__text">
-                    <span class="hs-node__name">{th.tag}</span>
-                    <span class="hs-node__count">{th.count} {C.articles}</span>
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ol>
-        </div>
+        <h2 id="hs-themes-title" class="hs-themes__title">{C.themesTitle}</h2>
+        <ul class="hs-topics">
+          {themes.map((th, i) => (
+            <li style={`--i:${i}`}>
+              <a class="hs-topic" href={th.url} title={th.subtitle || undefined}>
+                <span class="hs-topic__name">{th.tag}</span>
+                <span class="hs-topic__count">{th.count}<span class="hs-sr"> {C.articles}</span></span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <span class="hs-themes__rule" aria-hidden="true"></span>
       </div>
     </section>
   )}

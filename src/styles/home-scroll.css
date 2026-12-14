@@ -4,7 +4,7 @@
  *   - html.hs-motion (inline script, before first paint, motion welcome): the hero's arrival
  *     animation and the scroll cue. Nothing is hidden by it.
  *   - html.hs-live (src/scripts/home/main.ts, once it runs): the "before" states of the entrances
- *     (cards, theme path, contact panel). Without the script they never apply.
+ *     (cards, theme pills, contact panel). Without the script they never apply.
  * The article list itself is PostList.astro, shared with /page/N/; its look is the site theme
  * (dark-theme.css). Only its entrance and hover polish live here, scoped to .hs-list. */
 
@@ -19,6 +19,8 @@
   --hs-pad: clamp(1.5rem, 5vw, 4rem);
   /* How much of the article list shows under the hero on arrival. */
   --hs-peek: clamp(3.5rem, 12svh, 7rem);
+  /* The page's italic words: a 3 KB subset first (declared in HomeScroll.astro), full face after. */
+  --hs-italic: 'Playfair Display Accent', var(--font-serif);
 }
 
 .hs-root {
@@ -54,17 +56,8 @@
 .hs-eyebrow {
   color: var(--hs-gold);
 }
-.hs-h2 {
-  font-family: var(--font-serif);
-  font-weight: 600;
-  font-size: clamp(2rem, 3.6vw, 3.2rem);
-  line-height: 1.05;
-  letter-spacing: -0.025em;
-  margin: 0.7rem 0 0;
-  color: var(--hs-text);
-}
 .hs-serif {
-  font-family: var(--font-serif);
+  font-family: var(--hs-italic);
   font-style: italic;
   font-weight: 500;
   color: var(--hs-gold);
@@ -186,6 +179,7 @@
   display: inline-block;
 }
 .hs-accent {
+  font-family: var(--hs-italic);
   font-style: italic;
   font-weight: 500;
   color: var(--hs-gold);
@@ -242,7 +236,7 @@
   color: var(--color-primary-dim);
 }
 
-/* ------------------------------------------------------------ 3 · themes */
+/* ------------------------------------------------------------ 3 · themes (a compact band) */
 
 .hs-themes {
   background: var(--hs-ink);
@@ -250,119 +244,67 @@
 }
 .hs-themes__inner {
   box-sizing: border-box;
-  max-width: 1400px;
+  /* Same box as the article list above (the site theme's container), so the band lines up with it. */
+  max-width: var(--container-max, 1280px);
   margin: 0 auto;
-  padding: 3.5rem var(--hs-pad) 3rem;
+  padding: 2.5rem var(--margin-desktop, 4rem) 2.25rem;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.1rem;
 }
-
-.hs-map {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1200 / 340;
-  margin: 0 auto;
+.hs-themes__title {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: clamp(1.15rem, 1.6vw, 1.4rem);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  margin: 0;
+  color: var(--hs-text);
 }
-.hs-map__svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.hs-map__svg--m {
-  display: none;
-}
-.hs-map__ghost path {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.14);
-  stroke-width: 1.5;
-  stroke-dasharray: 3 8;
-}
-.hs-map__legs path {
-  fill: none;
-  stroke: var(--hs-gold);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-dasharray: 1 1;
-  stroke-dashoffset: 0;
-}
-
-.hs-nodes {
+.hs-topics {
   list-style: none;
   margin: 0;
   padding: 0;
-  position: absolute;
-  inset: 0;
-}
-.hs-node {
-  --dot: 14px;
-  position: absolute;
-  left: var(--x);
-  top: var(--y);
-  width: 0;
-  height: 0;
-}
-.hs-node a {
-  position: absolute;
-  left: 0;
-  top: 0;
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 0.6rem;
-  padding: 0.25rem 0.5rem;
-  white-space: nowrap;
-  text-align: center;
-  text-decoration: none !important;
-  color: var(--hs-text) !important;
-  transform: translate(-50%, calc(var(--dot) / -2 - 0.25rem));
 }
-.hs-node.is-up a {
-  flex-direction: column-reverse;
-  transform: translate(-50%, calc(-100% + var(--dot) / 2 + 0.25rem));
-}
-.hs-node__dot {
-  flex: none;
-  width: var(--dot);
-  height: var(--dot);
+.hs-topic {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  min-height: 2.5rem;
   box-sizing: border-box;
-  border-radius: 50%;
-  border: 2px solid var(--hs-gold);
-  background: var(--hs-gold);
-  box-shadow: 0 0 0 6px rgba(242, 202, 80, 0.12);
-  transition: box-shadow 0.4s var(--hs-ease), transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.hs-node__text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-.hs-node__name {
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(242, 202, 80, 0.32);
   font-family: var(--font-sans);
-  font-size: clamp(1rem, 1.35vw, 1.2rem);
+  font-size: 0.95rem;
   font-weight: 500;
-  letter-spacing: -0.01em;
   line-height: 1.2;
-  transition: color 0.2s;
+  color: var(--hs-text) !important;
+  text-decoration: none !important;
+  transition: background-color 0.25s, box-shadow 0.25s, transform 0.35s var(--hs-ease);
 }
-.hs-node__count {
+.hs-topic__count {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
   color: var(--hs-gold);
   font-variant-numeric: tabular-nums;
 }
-.hs-node a:hover .hs-node__name,
-.hs-node a:focus-visible .hs-node__name {
-  color: var(--hs-gold);
+.hs-topic:hover,
+.hs-topic:focus-visible {
+  background-color: rgba(242, 202, 80, 0.1);
+  box-shadow: inset 0 0 0 1px var(--hs-gold);
+  transform: translateY(-2px);
 }
-.hs-node a:hover .hs-node__dot,
-.hs-node a:focus-visible .hs-node__dot {
-  transform: scale(1.3);
-  box-shadow: 0 0 0 9px rgba(242, 202, 80, 0.2), 0 0 24px rgba(242, 202, 80, 0.5);
+/* The hairline under the pills (drawn once on entry when motion is on; static otherwise). */
+.hs-themes__rule {
+  display: block;
+  height: 1px;
+  background: linear-gradient(to right, var(--hs-gold), rgba(242, 202, 80, 0.25) 45%, rgba(242, 202, 80, 0));
+  transform-origin: left center;
 }
 
 /* ------------------------------------------------------------ 4 · contact */
@@ -484,7 +426,7 @@
 .hs-giant__fit {
   display: inline-block;
   white-space: nowrap;
-  font-family: var(--font-serif);
+  font-family: var(--hs-italic);
   font-style: italic;
   font-weight: 500;
   letter-spacing: -0.04em;
@@ -546,46 +488,18 @@
       linear-gradient(to bottom, rgba(19, 19, 19, 0.5), rgba(19, 19, 19, 0) 24%, rgba(19, 19, 19, 0) 64%, var(--hs-ink));
   }
   .hs-themes__inner {
-    padding-top: 2.75rem;
-    padding-bottom: 2.25rem;
+    padding: 1.75rem var(--margin-mobile, 1.5rem);
+    gap: 0.9rem;
   }
-  /* Themes: a narrow zigzag down the left, the labels in a column beside it; each row is a link. */
-  .hs-map {
-    aspect-ratio: 360 / calc(var(--n) * 64);
+  /* Pills wrap; a little tighter so seven of them stay within ~4 short rows. */
+  .hs-topics {
+    gap: 0.5rem;
   }
-  .hs-map__svg--d {
-    display: none;
-  }
-  .hs-map__svg--m {
-    display: block;
-  }
-  .hs-node {
-    left: 0;
-    top: var(--my);
-    width: 100%;
-  }
-  .hs-node a,
-  .hs-node.is-up a {
-    left: 0;
-    right: 0;
-    flex-direction: row;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.35rem 0 0.35rem 6rem;
-    text-align: left;
-    transform: translateY(-50%);
-  }
-  .hs-node__dot {
-    position: absolute;
-    left: var(--mx);
-    top: 50%;
-    margin: calc(var(--dot) / -2) 0 0 calc(var(--dot) / -2);
-  }
-  .hs-node__text {
-    flex-direction: row;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 0.25rem 0.75rem;
+  .hs-topic {
+    min-height: 2.4rem;
+    padding: 0.5rem 0.85rem;
+    font-size: 0.9rem;
+    gap: 0.5rem;
   }
   .hs-close {
     padding-top: 1rem;
@@ -630,7 +544,7 @@
 }
 .hs-echo {
   grid-area: 1 / 1;
-  font-family: var(--font-serif);
+  font-family: var(--hs-italic);
   font-style: italic;
   font-weight: 500;
   font-size: clamp(4rem, 15vw, 15rem);
@@ -718,40 +632,25 @@
   opacity: 1;
 }
 
-/* Themes: the path draws leg by leg, each node lands as the path reaches it. */
-@keyframes hs-draw {
+/* Themes: the pills rise in a short cascade, then the hairline draws under them (once). */
+@keyframes hs-rule {
   from {
-    stroke-dashoffset: 1;
+    transform: scaleX(0);
   }
 }
-@keyframes hs-land {
-  from {
-    opacity: 0;
-    scale: 0.6;
-  }
-}
-.hs-live .hs-themes:not(.is-in) .hs-map__legs path {
-  stroke-dashoffset: 1;
-}
-.hs-live .hs-themes:not(.is-in) .hs-node a {
+.hs-live .hs-themes:not(.is-in) .hs-topics > li {
   opacity: 0;
 }
-.hs-live .hs-themes.is-in .hs-map__legs path {
-  animation: hs-draw 0.5s cubic-bezier(0.45, 0, 0.55, 1) both;
+.hs-live .hs-themes:not(.is-in) .hs-themes__rule {
+  transform: scaleX(0);
 }
-.hs-live .hs-themes.is-in .hs-map__legs path:nth-child(2) { animation-delay: 0.35s; }
-.hs-live .hs-themes.is-in .hs-map__legs path:nth-child(3) { animation-delay: 0.7s; }
-.hs-live .hs-themes.is-in .hs-map__legs path:nth-child(4) { animation-delay: 1.05s; }
-.hs-live .hs-themes.is-in .hs-map__legs path:nth-child(5) { animation-delay: 1.4s; }
-.hs-live .hs-themes.is-in .hs-map__legs path:nth-child(6) { animation-delay: 1.75s; }
-.hs-live .hs-themes.is-in .hs-map__legs path:nth-child(7) { animation-delay: 2.1s; }
-.hs-live .hs-themes.is-in .hs-node a {
-  animation: hs-rise 0.6s var(--hs-ease) calc(var(--i) * 0.35s) both;
+.hs-live .hs-themes.is-in .hs-topics > li {
+  animation: hs-rise 0.6s var(--hs-ease) calc(var(--i) * 60ms) both;
 }
-.hs-live .hs-themes.is-in .hs-node__dot {
-  animation: hs-land 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--i) * 0.35s) both;
+.hs-live .hs-themes.is-in .hs-themes__rule {
+  animation: hs-rule 1.1s var(--hs-ease) 0.25s both;
 }
-.hs-live .hs-themes .hs-node a:focus-visible {
+.hs-live .hs-themes .hs-topics > li:focus-within {
   opacity: 1;
 }
 
@@ -767,7 +666,7 @@
 @media (prefers-reduced-motion: reduce) {
   .hs-pill,
   .hs-gl,
-  .hs-node__dot,
+  .hs-topic,
   .hs-list .post-card-link,
   .hs-list .post-card-img {
     transition: none;
