@@ -3,7 +3,8 @@
 // 404): the home's gold light as a fixed CSS gradient, the page title in the home's type.
 // The h1 text is exactly `title`: `accent` only wraps one of its words in the gold italic, so the
 // heading read by search engines and screen readers does not change. `line` is a separate gold
-// italic line under the title (the tag name on tag pages), outside the h1.
+// italic line under the title (the tag name on tag pages), outside the h1. The default slot goes
+// under the subtitle (the archive's figures); pages that pass nothing render exactly as before.
 import { warnMissingAccent } from '../lib/accent-font';
 
 interface Props {
@@ -34,6 +35,6 @@ if (line) warnMissingAccent(line, `page band "${title}"`);
       )}
     </h1>
     {line && <p class="page-band-line accent-word">{line}</p>}
-    {subtitle && <p class="page-band-subtitle">{subtitle}</p>}
+    {subtitle && <p class="page-band-subtitle">{subtitle}</p>}<slot />
   </div>
 </header>

@@ -4,6 +4,8 @@
 // Run only when the home's italic words change:
 //   npm i --no-save subset-font@2 && node scripts/subset-accent-font.mjs
 // subset-font is deliberately not a project dependency (one-off tool, the output is committed).
+// Also writes playfair-italic-500-digits.woff2 (the digits the subset lacks, for the archive's
+// years). `--digits-only` regenerates that file alone, leaving the main subset byte-identical.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -19,6 +21,9 @@ if (!m) {
   process.exit(1);
 }
 const glyphs = m[1];
+// The archive's digits face: the digits the main subset lacks (same rule as ACCENT_DIGITS).
+const DIGITS_OUT = join(root, 'public/assets/fonts/playfair-italic-500-digits.woff2');
+const digits = [...'0123456789'].filter((ch) => !glyphs.includes(ch)).join('');
 
 let subsetFont;
 try {
@@ -29,6 +34,10 @@ try {
 }
 
 const source = readFileSync(SOURCE);
-const out = await subsetFont(source, glyphs, { targetFormat: 'woff2', variationAxes: { wght: 500 } });
-writeFileSync(OUT, out);
-console.log(`${glyphs.length} glyphs "${glyphs}" — ${source.length} B → ${out.length} B (${OUT.replace(root + '/', '')})`);
+const only = process.argv.includes('--digits-only'); // leave the main subset untouched
+for (const [chars, file] of only ? [[digits, DIGITS_OUT]] : [[glyphs, OUT], [digits, DIGITS_OUT]]) {
+  if (!chars) continue;
+  const out = await subsetFont(source, chars, { targetFormat: 'woff2', variationAxes: { wght: 500 } });
+  writeFileSync(file, out);
+  console.log(`${chars.length} glyphs "${chars}" — ${source.length} B → ${out.length} B (${file.replace(root + '/', '')})`);
+}
