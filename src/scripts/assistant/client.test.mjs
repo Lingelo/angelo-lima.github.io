@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ABOUT } from '../../lib/assistant/about.mjs';
 import { buildIndex } from '../../lib/assistant/search.mjs';
-import { askWorker, fallbackAnswer, fallbackSources, findArticles, safeUrl } from './client.ts';
+import { articlesToSend, askWorker, fallbackAnswer, fallbackSources, findArticles, safeUrl } from './client.ts';
 import { TEXTS } from './texts.ts';
 
 const WORKER = 'https://worker.test/';
@@ -154,6 +154,44 @@ test('index : en suspens ou en échec, il est abandonné, puis redemandé à la 
 });
 
 const FOUND = [{ doc: DARK, score: 1, parts: [0] }];
+const found = (...slugs) => slugs.map((slug, i) => ({ doc: { ...DARK, slug }, parts: [i] }));
+
+test('article affiché : toujours en tête, même absent des résultats ou sans recherche', () => {
+  const slugs = (list) => list.map((a) => a.slug);
+  const absent = articlesToSend(found('prix', 'facture', 'autre'), 'orca', []);
+  assert.deepEqual(absent[0], { slug: 'orca', parts: [] });
+  assert.deepEqual(slugs(absent), ['orca', 'prix', 'facture']);
+
+  const present = articlesToSend(found('prix', 'orca', 'facture'), 'orca', [4, 1]);
+  assert.deepEqual(present[0], { slug: 'orca', parts: [4, 1] });
+  assert.deepEqual(slugs(present), ['orca', 'prix', 'facture'], 'une seule fois');
+
+  assert.deepEqual(articlesToSend(undefined, 'orca', []), [{ slug: 'orca', parts: [] }]);
+});
+
+test('sans article affiché : les résultats de la recherche, 8 au plus', () => {
+  const many = found(...'abcdefghij');
+  assert.deepEqual(articlesToSend(many), many.slice(0, 8).map(({ doc, parts }) => ({ slug: doc.slug, parts })));
+  assert.deepEqual(articlesToSend(undefined), []);
+});
+
+test('article affiché : ses meilleures sections, 3 au plus, même quand d’autres articles répondent mieux', async (t) => {
+  const pad = 'Une phrase de remplissage, sans rapport, qui donne de la longueur. '.repeat(3);
+  const article = (slug, title, body) => ({ slug, title, date: '2026-01-01', tags: [], body });
+  const docs = [
+    article('orca', 'Orca', `${pad}\n\n## Prix\n\nLe tarif est de 20 euros. ${pad}\n\n## Hors ligne\n\nUn modèle local suffit. ${pad}`),
+    ...Array.from({ length: 12 }, (_, i) => article(`tarif-${i}`, 'Tarif, tarif, tarif', `Tarif du mois. ${pad}`)),
+  ];
+  t.mock.method(globalThis, 'fetch', async () => Response.json(buildIndex(docs)));
+  const url = '/articles.json';
+  const { findArticles, findSections } = await import('./client.ts?neuf'); // l'index d'un autre test y est absent
+
+  assert.ok(!(await findArticles(url, 'Quel tarif ?', '')).some(({ doc }) => doc.slug === 'orca'), 'la recherche seule l’oublie');
+  assert.deepEqual(await findSections(url, 'orca', 'Quel tarif ?', ''), [1]);
+  assert.deepEqual(await findSections(url, 'orca', 'bacalhau', ''), []);
+  assert.deepEqual(await findSections(url, 'orca', 'et en local ?', 'Quel tarif ?'), [2, 1], 'une suite garde le sujet d’avant');
+  assert.ok((await findSections(url, 'orca', 'remplissage', '')).length <= 3);
+});
 
 test('secours : une question sur Angelo mène d’abord à sa page À propos', () => {
   for (const [lang, question] of [['fr', 'Qui est Angelo ?'], ['fr', 'Qui est l’auteur ?'], ['en', 'Who is the author?']]) {

@@ -15,6 +15,7 @@ export interface Texts {
   sources: string;
   source: string;
   thinking: string;
+  waiting: string;
   note: string;
   failures: Record<Failure, string>;
   found: string;
@@ -23,6 +24,9 @@ export interface Texts {
   archive: { url: string; label: string };
   ideas: string[];
 }
+
+/** Suggestions reprises sous le champ de l'accueil : leur rang dans `ideas`. Mobile ou écran peu haut : moins, ou aucune (AskField.astro). */
+export const HOME_IDEAS = [1, 5, 6];
 
 export const TEXTS: Record<'fr' | 'en', Texts> = {
   fr: {
@@ -40,6 +44,7 @@ export const TEXTS: Record<'fr' | 'en', Texts> = {
     sources: 'Sources',
     source: 'Source',
     thinking: 'Je cherche dans les articles…',
+    waiting: 'En attente : elle part après la réponse en cours.',
     note: 'Réponses écrites par une IA, qui peut se tromper : vérifie dans l’article cité. Tes questions sont traitées par Cloudflare. N’écris pas de données personnelles.',
     failures: {
       burst: 'Tu vas un peu trop vite pour moi. Réessaie dans une minute.',
@@ -79,6 +84,7 @@ export const TEXTS: Record<'fr' | 'en', Texts> = {
     sources: 'Sources',
     source: 'Source',
     thinking: 'Searching the articles…',
+    waiting: 'Waiting: it goes out after the current answer.',
     note: 'Answers are written by an AI, which can be wrong: check the linked article. Your questions are processed by Cloudflare. Don’t share personal data.',
     failures: {
       burst: 'You’re going a bit too fast for me. Try again in a minute.',

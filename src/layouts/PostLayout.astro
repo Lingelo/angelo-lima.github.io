@@ -3,6 +3,8 @@ import BaseLayout from './BaseLayout.astro';
 import SocialShare from '../components/SocialShare.astro';
 import RelatedPosts from '../components/RelatedPosts.astro';
 import Support from '../components/Support.astro';
+import AskField from '../components/AskField.astro';
+import { assistantSiteKey } from '../lib/assistant/config';
 import type { Alternate } from '../components/Head.astro';
 import { I18N, homeUrl, tagUrl } from '../site';
 import {
@@ -183,7 +185,7 @@ const faqJsonLd =
                 ))}
               </dl>
             </section>
-          )}
+          )}{assistantSiteKey && <AskField lang={lang} article={post.data.slug} />}
 
           {post.data.tags.length > 0 && (
             <div class="post-tags-footer">

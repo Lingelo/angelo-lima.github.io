@@ -1,6 +1,7 @@
 ---
 // Bouton de l'assistant. Ne rend rien tant que la clé de site Turnstile est vide (src/site.ts).
-// La page ne porte que ce bouton et son lanceur ; panneau, styles, index et Turnstile viennent au clic.
+// La page ne porte que ce bouton, un champ (AskField.astro, accueil et articles) et leur lanceur ;
+// panneau, styles, index et Turnstile viennent à la première action.
 import type { Lang } from '../site';
 import { assistantSiteKey, assistantUrl } from '../lib/assistant/config';
 import { searchIndexUrl } from '../lib/assistant/build';
@@ -24,26 +25,75 @@ const indexUrl = assistantSiteKey ? await searchIndexUrl(lang) : '';
     <button type="button" class="ask-fab" id="ask-fab" aria-expanded="false" data-url={assistantUrl} data-key={assistantSiteKey} data-index={indexUrl} data-failed={failed}>
       <i class="fas fa-comment-dots" aria-hidden="true"></i><span aria-live="polite">{label}</span>
     </button>
+    <noscript><style is:inline>.ask-fab,.ask-q{display:none}</style></noscript>
     <script>
+      import type { createPanel, OpenOptions } from '../scripts/assistant/panel';
       const button = document.getElementById('ask-fab') as HTMLButtonElement;
       const { url, key, index, failed } = button.dataset as Record<string, string>;
-      let panel: Promise<{ open(options?: { focus?: boolean }): void }> | undefined;
-      const open = (focus: boolean) => {
+      let panel: Promise<ReturnType<typeof createPanel>> | undefined;
+      const open = (options?: OpenOptions, field?: { settled(): void; fail(): void }) => {
         panel ??= import('../scripts/assistant/panel').then((m) => m.createPanel({ button, url, siteKey: key, indexUrl: index }));
         panel.then(
-          (p) => p.open({ focus }),
+          (p) => {
+            field?.settled();
+            p.open(options);
+          },
           () => {
             panel = undefined;
+            field?.settled();
+            if (field) return field.fail(); // le bouton flottant est masqué : c'est le champ qui le dit
             button.classList.add('ask-failed');
             button.querySelector('span')!.textContent = failed;
           },
         );
       };
-      button.onclick = () => open(true);
+      button.onclick = () => open();
+
+      // Champ de la page (AskField.astro) : accueil ou fin d'article.
+      const form = document.querySelector<HTMLFormElement>('.ask-q');
+      if (form) {
+        const field = form.querySelector('textarea')!;
+        const pending = (on: boolean) => {
+          form.classList.toggle('ask-sent', on);
+          form.querySelector('[role=status]')!.textContent = on ? form.dataset.sent! : '';
+        };
+        form.onsubmit = (e) => {
+          e.preventDefault();
+          const from = (e.submitter ?? form.querySelector('button')) as HTMLButtonElement;
+          const typed = field.value;
+          if (!from.value) field.value = ''; // vidé tout de suite : un double clic n'envoie rien de plus
+          field.setCustomValidity('');
+          const question = from.value || typed;
+          // Attente montrée après 250 ms seulement : un panneau déjà chargé ne fait rien clignoter.
+          const slow = question.trim() ? setTimeout(pending, 250, true) : undefined;
+          open(
+            { ask: { question, article: form.dataset.article, from } },
+            {
+              settled() {
+                clearTimeout(slow);
+                pending(false);
+              },
+              fail() {
+                field.value ||= typed;
+                field.setCustomValidity(form.dataset.failed!);
+                field.reportValidity();
+              },
+            },
+          );
+        };
+        field.onkeydown = (e) => {
+          if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+          e.preventDefault();
+          form.requestSubmit();
+        };
+        // Le bouton flottant ne revient que si ce champ n'est plus à l'écran, ou passe sous la barre de navigation.
+        const nav = document.querySelector<HTMLElement>('.site-nav')?.offsetHeight ?? 0;
+        new IntersectionObserver(([e]) => button.classList.toggle('ask-far', !e.isIntersecting), { rootMargin: `-${nav}px 0px 0px` }).observe(field);
+      }
 
       // Conversation gardée d'une page à l'autre. Sur mobile, le plein écran masquerait l'article choisi.
       try {
-        if (sessionStorage.getItem('ask-open') && innerWidth > 640) open(false);
+        if (sessionStorage.getItem('ask-open') && innerWidth > 640) open({ focus: false });
       } catch {
         // stockage bloqué
       }

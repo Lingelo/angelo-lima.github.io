@@ -36,14 +36,35 @@ export const safeUrl = (url: unknown): url is string =>
 type Found = ReturnType<typeof retrieve>;
 let index: Promise<ReturnType<typeof createSearch>> | undefined;
 
-export async function findArticles(url: string, question: string, previous: string): Promise<Found> {
+function loadIndex(url: string) {
   // Le délai couvre aussi la lecture du corps. Sans index, la question part quand même (voir panel.ts).
   index ??= fetch(url, { signal: AbortSignal.timeout(INDEX_PATIENCE) }).then(async (r) => {
     if (!r.ok) throw new Error(String(r.status));
     return createSearch(await r.json());
   });
   index.catch(() => (index = undefined)); // un échec n'est pas gardé en mémoire
-  return retrieve(await index, question, previous);
+  return index;
+}
+
+export async function findArticles(url: string, question: string, previous: string): Promise<Found> {
+  return retrieve(await loadIndex(url), question, previous);
+}
+
+/** Les 3 meilleures sections d'un article donné, même si d'autres articles répondent mieux. */
+export async function findSections(url: string, slug: string, question: string, previous: string): Promise<number[]> {
+  const search = await loadIndex(url);
+  const inside = (q: string) => search(q, { k: Infinity }).filter((p) => p.doc.slug === slug).map((p) => p.part);
+  return [...new Set([...inside(question), ...(previous ? inside(`${previous} ${question}`) : [])])].slice(0, 3);
+}
+
+/**
+ * Articles envoyés au Worker, du plus au moins pertinent. L'article affiché passe devant, même absent des
+ * résultats ou sans recherche : sans numéro de section, le Worker en lit le début. Deux autres suffisent alors :
+ * « combien ça coûte ? » ramènerait sinon des extraits de tous les articles qui parlent de prix.
+ */
+export function articlesToSend(found: Found = [], slug = '', parts: number[] = []): { slug: string; parts: number[] }[] {
+  const list = found.map((f) => ({ slug: f.doc.slug, parts: f.parts }));
+  return slug ? [{ slug, parts }, ...list.filter((a) => a.slug !== slug).slice(0, 2)] : list.slice(0, 8);
 }
 
 /** Articles à montrer en secours. « Qui est Angelo ? » mène à la page À propos. */

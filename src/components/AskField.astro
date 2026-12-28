@@ -1,0 +1,83 @@
+---
+// Champ « Pose une question au blog… » : hero de l'accueil, et fin d'article (avec `article`, son slug).
+// Un formulaire en HTML, sans script à lui : le lanceur (Assistant.astro) l'écoute et ouvre le panneau.
+// À ne rendre que si la clé de site est là. Les styles sont ici, en ligne, pour la même raison.
+// - Pas de `name` sur le champ : envoyée avant le chargement du lanceur, la question finirait dans l'adresse.
+// - Un <textarea>, pour que le texte d'invite français tienne sur deux lignes sur mobile au lieu d'être coupé.
+//   Sa largeur part de 0 : celle par défaut (20 caractères) élargissait tout le hero à 320 px.
+// - Accueil, écran peu haut : `::after` garde sous le champ la place du repère « Articles » (HomeScroll.astro), qui
+//   sinon recouvre les suggestions et prend leurs appuis. S'il y a plus de place que ça, rien ne bouge.
+//   `--ask-room` compte ce qui tient sans faire descendre la liste : 0px aucune suggestion, 1px une (mobile), 2px toutes.
+//   En svh et non en @media(max-height) : quand la barre du navigateur se replie au défilement, rien ne doit apparaître.
+//   Navigateur sans requête de style : toutes les suggestions restent, sans recouvrement.
+// - `.ask-sent` (lanceur) : la question est partie, le panneau se charge. Le bouton garde sa largeur et son nom.
+import type { Lang } from '../site';
+import { HOME_IDEAS, TEXTS } from '../scripts/assistant/texts';
+interface Props { lang: Lang; article?: string }
+const { lang, article } = Astro.props as Props;
+const en = lang === 'en';
+const invite = en ? 'Ask the blog a question…' : 'Pose une question au blog…';
+const title = en ? 'A question about this article?' : 'Une question sur cet article ?';
+const failed = en ? 'The chat didn’t load. Try again.' : 'Le chat ne s’est pas chargé. Réessaie.';
+const sent = en ? 'Question sent. The chat is loading…' : 'Question envoyée. Le chat se charge…';
+---
+<style is:inline>
+  .ask-q{position:relative;z-index:1;font-family:var(--font-sans)}
+  .ask-q label{display:block;margin-bottom:1rem;color:var(--color-on-surface);font:500 1.35rem/1.3 var(--font-serif)}
+  .ask-row{display:flex;max-width:40rem;margin:0 auto;border:1px solid var(--color-primary);background:var(--color-bg);text-align:left}
+  .ask-row i{align-self:center;padding-left:1.1rem;color:var(--color-primary)}
+  .ask-row textarea{flex:1;box-sizing:border-box;width:0;height:3.375rem;padding:.95rem .9rem;border:0;resize:none;background:none;color:var(--color-on-surface);font:400 1rem/1.5 var(--font-sans)}
+  .ask-row textarea::placeholder{color:var(--color-secondary);opacity:1}
+  .ask-row button{position:relative;padding:0 1.25rem;border:0;background:var(--color-primary);color:#131313;font:600 .95rem var(--font-sans);cursor:pointer}
+  .ask-row button:hover{background:var(--color-primary-dim)}
+  .ask-q :is(textarea,button):focus-visible{outline:2px solid var(--color-on-surface);outline-offset:2px;border-radius:0}
+  .ask-sent .ask-row button::after{content:"…";position:absolute;inset:0;display:grid;place-items:center;background:var(--color-primary-dim);font-size:1.25rem}
+  .ask-said{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
+  .ask-fab:not(.ask-far){visibility:hidden}
+  @media(max-width:440px){.ask-row button{padding:0 .8rem}.ask-row textarea{padding:.95rem .75rem}.ask-row:lang(fr) textarea{height:4.25rem;padding:.6rem .75rem}}
+  @media(max-width:380px){.ask-row i{display:none}}
+  @media print{.ask-q{display:none}}
+</style>
+{article ? (
+  <style is:inline>
+    .ask-post{margin-top:3rem;padding:1.5rem;border:1px solid var(--color-surface-variant);background:var(--color-surface-low)}
+    .ask-post .ask-row{max-width:none}
+    @media(max-width:480px){.ask-post{padding:1rem}.ask-row i{display:none}}
+    @media(max-width:360px){.ask-post{padding:1.25rem 0;border-width:1px 0;background:none}}
+  </style>
+) : (
+  <style is:inline>
+    .ask-home{margin-top:1.75rem}
+    .ask-ideas-row{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin-top:.75rem}
+    .ask-ideas-row button{min-height:2.75rem;padding:.4rem .8rem;border:1px solid var(--color-outline-variant);background:rgba(19,19,19,.8);color:var(--color-on-surface);font:500 .875rem/1.3 var(--font-sans);cursor:pointer}
+    .ask-ideas-row button:hover{border-color:var(--color-primary);color:var(--color-primary)}
+    .hs-cue{display:flex;align-items:center;position:absolute;left:50%;bottom:.75rem;transform:translateX(-50%);min-height:2.75rem;color:var(--color-secondary);text-decoration:none}
+    .hs-cue:focus-visible{opacity:1!important}
+    html:not(.hs-motion) .hs-cue i{display:none}
+    @media(max-width:767px){.ask-ideas-row button:nth-child(3){display:none}}
+    @media(max-height:800px){.ask-home{margin-top:1.25rem}}
+    .hs-hero{display:flex;flex-direction:column}
+    .hs-hero::before,.hs-hero::after{content:"";flex:1 1 0}
+    .hs-hero::after{min-height:1.5rem}
+    @media(max-width:767px){.hs-hero::after{min-height:2rem}}
+    @property --ask-room{syntax:"<length>";inherits:true;initial-value:2px}
+    .ask-home{--ask-room:calc(clamp(0px,100svh - 739px,1px) + clamp(0px,100svh - 799px,1px))}
+    @container style(--ask-room:0px){.ask-ideas-row{display:none}}
+    @container style(--ask-room:1px){.ask-ideas-row button:nth-child(2){display:none}}
+    @media(min-width:768px){@container style(--ask-room:1px){.ask-ideas-row{display:none}}}
+  </style>
+)}
+<form class={`ask-q ${article ? 'ask-post' : 'ask-home'}`} data-article={article} data-failed={failed} data-sent={sent} novalidate onsubmit="return false">
+  {article && <label for="ask-q">{title}</label>}
+  <div class="ask-row">
+    <i class="fas fa-comment-dots" aria-hidden="true"></i>
+    <textarea id="ask-q" rows="1" maxlength="400" enterkeyhint="send" autocomplete="off" placeholder={invite} aria-label={article ? undefined : invite}></textarea>
+    <button type="submit">{en ? 'Ask' : 'Demander'}</button>
+  </div>
+  {!article && (
+    <div class="ask-ideas-row">
+      {HOME_IDEAS.map((i) => TEXTS[lang].ideas[i]).map((idea) => <button type="submit" value={idea}>{idea}</button>)}
+    </div>
+  )}
+  <p class="ask-said" role="status"></p>
+</form>
