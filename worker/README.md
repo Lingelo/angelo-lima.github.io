@@ -66,9 +66,11 @@ et `node test/cpu.mjs` (temps CPU, Linux seulement).
 
 ## Mise en service
 
+Faite le 28/12/2026 : le chat est en ligne. Ces étapes servent à repartir de zéro (autre compte Cloudflare, autre domaine).
 L'ordre compte : le Worker lit un catalogue que le site doit déjà publier.
 
-1. **Fusionner la branche.** La clé de site est vide, donc rien ne s'affiche. Vérifier que
+1. **Publier le site sans le chat** : vider `ASSISTANT.turnstileSiteKey` (`src/site.ts`), puis fusionner. Le bouton et les
+   champs disparaissent, le catalogue reste publié. Vérifier que
    <https://angelo-lima.fr/assets/assistant/catalogue-fr.json> répond.
 2. **Créer le widget Turnstile** dans le tableau de bord Cloudflare, mode *Managed*, domaines `angelo-lima.fr` et
    `www.angelo-lima.fr`. Noter la clé de site (publique) et la clé secrète.

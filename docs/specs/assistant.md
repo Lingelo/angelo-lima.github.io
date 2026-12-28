@@ -1,6 +1,6 @@
 # Assistant de chat du blog : conception
 
-Date : 28/12/2026. Risque : critique (point d'accès public). État : construit, pas encore en service.
+Date : 28/12/2026. Risque : critique (point d'accès public). État : en service depuis le 28/12/2026.
 Mise en service et exploitation : [`worker/README.md`](../../worker/README.md).
 
 ## But
@@ -15,8 +15,8 @@ Hors périmètre : mémoire entre deux visites, statistiques d'usage, recherche 
 ```
  Navigateur                              Worker (Cloudflare)              Ailleurs
  ----------                              -------------------              --------
- bouton (HTML de la page)
-   | clic : charge le panneau et Turnstile
+ bouton, champ (HTML de la page)
+   | action : charge le panneau et Turnstile
    | 1re question : charge l'index
  recherche BM25 locale
    | question, langue, historique court,
@@ -43,6 +43,20 @@ Hors périmètre : mémoire entre deux visites, statistiques d'usage, recherche 
 | Cache des articles | mémoire du Worker | la Cache API n'est pas annoncée comme active sur workers.dev | vide à chaque nouvelle instance |
 | Jeton anti-robot | un par question | pas de session à gérer ni à protéger | un appel de vérification par question |
 | Citations | filtrées dans le flux, côté Worker | un numéro inconnu n'atteint jamais la page | un `[` attend son `]` avant d'être affiché |
+| Question posée en fin d'article | l'article affiché part en tête, avec ses 3 meilleures sections (ou aucune), puis 2 autres articles | « combien ça coûte ? » ne contient aucun mot de l'article : la recherche seule l'oublie | le Worker n'est pas prévenu que le visiteur lit cet article, seul l'ordre le suggère |
+
+## Champs dans la page
+
+`src/components/AskField.astro` : dans le hero de l'accueil, avec des suggestions tirées de la liste du panneau
+(`HOME_IDEAS`, `src/scripts/assistant/texts.ts`), et à la fin de chaque article.
+
+- **Envoi** : le panneau s'ouvre et pose la question, à la suite de la conversation s'il y en a une. Champ vide : il s'ouvre, prêt à écrire.
+- **Une réponse à la fois** : les questions suivantes attendent leur tour, visibles dans le panneau (`src/scripts/assistant/thread.ts`).
+  La file ne survit pas à un changement de page.
+- **Article favorisé** : pour la question envoyée depuis l'encadré et ses suites, jusqu'à « Nouvelle conversation » ou un changement
+  de page. Un envoi vide ouvre seulement le panneau, sans favoriser l'article.
+- **Bouton flottant** : masqué tant que le champ est à l'écran.
+- **Sans JavaScript** : ni champ ni bouton ; l'accueil retrouve ses deux liens.
 
 ## Invariants
 
@@ -54,7 +68,7 @@ Hors périmètre : mémoire entre deux visites, statistiques d'usage, recherche 
    gratuit avant la 60e question. Le chat bascule alors sur la recherche, sans facturation sur le plan Free. Voir « Coût estimé » dans [`worker/README.md`](../../worker/README.md#coût-estimé).
 5. Le contenu de la page À propos et du CV n'est jamais envoyé au modèle. Il reçoit une courte présentation publique, sans employeur ni client.
 6. Questions, réponses et adresses IP ne sont ni stockées ni journalisées.
-7. Clé de site vide : le HTML du site est identique, octet pour octet, à celui d'avant.
+7. Clé de site vide : le HTML du site est identique, octet pour octet, à celui d'un site sans assistant.
 
 ## Pannes
 
