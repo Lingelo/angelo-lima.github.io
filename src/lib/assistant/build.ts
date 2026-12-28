@@ -39,8 +39,8 @@ export function searchIndexJson(lang: Lang): Promise<string> {
 }
 
 /**
- * Adresse de l'index avec l'empreinte de son contenu. Le service worker sert les fichiers
- * depuis son cache : sans empreinte, un article publié manquerait à la première recherche.
+ * Adresse de l'index avec l'empreinte de son contenu. Le navigateur garde les fichiers dans son
+ * cache HTTP : sans empreinte, un article qui vient de paraître pourrait manquer à la recherche.
  */
 export async function searchIndexUrl(lang: Lang): Promise<string> {
   const hash = createHash('sha256').update(await searchIndexJson(lang)).digest('hex').slice(0, 10);

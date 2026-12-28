@@ -60,6 +60,11 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  // Fichiers de l'assistant : une adresse par version (?v=…), qui s'accumuleraient ici. Le cache HTTP du navigateur suffit.
+  if (new URL(request.url).pathname.startsWith('/assets/assistant/')) {
+    return;
+  }
+
   event.respondWith(
     caches.open(CACHE_NAME).then(cache => {
       // Network First pour les pages HTML
