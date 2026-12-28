@@ -22,11 +22,11 @@ export const SITE = {
     "Angelo Lima, AI-augmented developer, staff engineer and AI engineer. Blog about agentic development, generative AI (Claude Code, LLMs) and the craft of software.",
 } as const;
 
-// Assistant de chat (worker/README.md). Clé de site Turnstile vide = le site n'affiche pas le chat.
+// Assistant de chat (worker/README.md). Le chat est affiché ; vider la clé de site Turnstile le retire.
 // Les deux valeurs sont publiques ; la clé secrète vit dans le Worker.
 export const ASSISTANT: { url: string; turnstileSiteKey: string } = {
   url: 'https://blog-assistant.angelomiguellima.workers.dev',
-  turnstileSiteKey: '',
+  turnstileSiteKey: '0x4AAAAAAHF-FmkUwRKOng41',
 };
 
 // UI strings per language (the bits that were inlined as {% if page.lang == 'en' %} in Liquid).
