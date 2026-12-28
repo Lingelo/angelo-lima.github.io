@@ -1,6 +1,6 @@
 import type { Failure } from './client';
 
-interface Texts {
+export interface Texts {
   locale: string;
   tag: string;
   title: string;

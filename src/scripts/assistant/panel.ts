@@ -1,6 +1,6 @@
 // Panneau de l'assistant. Chargé au premier clic sur le bouton (src/components/Assistant.astro).
 import css from '../../styles/assistant.css?inline';
-import { askWorker, AssistantError, fallbackSources, findArticles, type Lang, type Message, type Source } from './client';
+import { askWorker, AssistantError, fallbackAnswer, findArticles, type Lang, type Message, type Source } from './client';
 import { el, renderSources, renderText } from './render';
 import { TEXTS } from './texts';
 import { Guard } from './turnstile';
@@ -207,12 +207,7 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
     } catch (e) {
       if (mine.signal.aborted) return;
       const code = e instanceof AssistantError ? e.code : 'down';
-      const found = await search;
-      const sources = found ? fallbackSources(found, question, lang) : [];
-      const outcome = sources.length ? t.found : found ? t.notFound : t.noSearch;
-      // Les numéros cités dans une réponse coupée ne correspondent pas à la liste de secours.
-      const text = code === 'cut' ? partial.replace(/\s*\[\d+\]/g, '').trim() : '';
-      answer = { role: 'bot', text, sources: sources.length ? sources : partialSources, notice: `${t.failures[code]} ${outcome}` };
+      answer = fallbackAnswer(t, { code, found: await search, question, lang, partial, partialSources });
     }
     if (mine.signal.aborted) return;
     log.push(answer);
