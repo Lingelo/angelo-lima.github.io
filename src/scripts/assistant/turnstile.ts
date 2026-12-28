@@ -34,12 +34,15 @@ export class Guard {
   private interactive = false;
   private waiting?: (token: string) => void;
   private starting?: Promise<void>;
+  private readonly el: HTMLElement;
+  private readonly siteKey: string;
+  private readonly lang: string;
 
-  constructor(
-    private readonly el: HTMLElement,
-    private readonly siteKey: string,
-    private readonly lang: string,
-  ) {}
+  constructor(el: HTMLElement, siteKey: string, lang: string) {
+    this.el = el;
+    this.siteKey = siteKey;
+    this.lang = lang;
+  }
 
   /** Prépare un jeton pendant que le visiteur écrit. Sans effet si c'est déjà fait. */
   start(): Promise<void> {
@@ -85,14 +88,15 @@ export class Guard {
       const began = Date.now();
       const done = (end: () => void) => {
         clearInterval(timer);
-        this.waiting = undefined;
+        if (this.waiting === mine) this.waiting = undefined; // une autre question a pu prendre la suite
         end();
       };
       const timer = setInterval(() => {
         const late = Date.now() - began > (this.interactive ? 60_000 : 12_000);
         if (late || signal.aborted) done(() => reject(new Error('turnstile')));
       }, 250);
-      this.waiting = (token) => done(() => resolve(token));
+      const mine = (token: string) => done(() => resolve(token));
+      this.waiting = mine;
     });
   }
 }

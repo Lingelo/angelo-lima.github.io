@@ -64,7 +64,8 @@ const indexUrl = assistantSiteKey ? await searchIndexUrl(lang) : '';
         );
         document.querySelectorAll('.page-link, .post-pagination a, .footer-link').forEach((a) => watcher!.observe(a));
       };
-      watch();
+      // Le bouton est masqué tant que le panneau est ouvert : il faut aussi recalculer quand il réapparaît.
+      new ResizeObserver(watch).observe(button);
       addEventListener('resize', watch, { passive: true });
     </script>
   </>

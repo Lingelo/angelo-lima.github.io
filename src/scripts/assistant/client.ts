@@ -18,8 +18,10 @@ export interface Message {
 }
 export type Failure = 'burst' | 'visitor_quota' | 'site_quota' | 'bot' | 'down' | 'cut';
 export class AssistantError extends Error {
-  constructor(readonly code: Failure) {
+  readonly code: Failure;
+  constructor(code: Failure) {
     super(code);
+    this.code = code;
   }
 }
 
@@ -58,6 +60,7 @@ export async function askWorker(
   signal: AbortSignal,
   onEvent: (text: string, sources: Source[]) => void,
 ): Promise<{ text: string; sources: Source[] }> {
+  if (signal.aborted) throw new AssistantError('down'); // annulée pendant la recherche : ne pas entamer le quota
   const own = new AbortController();
   const stop = () => own.abort();
   signal.addEventListener('abort', stop);

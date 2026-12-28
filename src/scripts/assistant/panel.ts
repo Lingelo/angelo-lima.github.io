@@ -61,6 +61,8 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
   let log = readLog(KEY);
   let offset = 0;
   let current: AbortController | undefined;
+  let drawn = false;
+  let scroll = 0;
 
   const style = el('style');
   style.textContent = css;
@@ -238,7 +240,10 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
     button.hidden = true;
     button.setAttribute('aria-expanded', 'true');
     store.set(OPEN, '1');
-    draw();
+    // Dessiné une seule fois : redessiner effacerait la réponse en cours, qui n'est pas encore dans `log`.
+    if (drawn) body.scrollTop = scroll;
+    else draw();
+    drawn = true;
     trap(true);
     guard.start().catch(() => {}); // une nouvelle tentative aura lieu à l'envoi
     // Sur écran tactile, donner le focus au champ ouvrirait le clavier par-dessus les suggestions.
@@ -246,6 +251,7 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
   }
   function hide() {
     trap(false);
+    scroll = body.scrollTop; // un élément masqué peut perdre son défilement
     box.hidden = true;
     button.hidden = false;
     button.setAttribute('aria-expanded', 'false');

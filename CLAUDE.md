@@ -172,7 +172,7 @@ A chat that answers visitors from the published articles only, with links to its
 - Layers: button 40 and panel 45 sit below `.site-nav` (50), which contains the search overlay.
 
 ```bash
-npm test                       # search tests
+npm test                       # search and browser-side tests
 npm run build:essai            # site with the Turnstile test key → .astro/essai
 npm run preview:essai          # serve it on :4321
 npm run dev --prefix worker    # local Worker on :8787, simulated model
