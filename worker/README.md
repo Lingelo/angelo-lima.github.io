@@ -1,0 +1,148 @@
+# Assistant du blog : le Worker
+
+Reçoit les questions du chat d'angelo-lima.fr et répond à partir des articles publiés, avec Workers AI.
+Conception et décisions : [`docs/specs/assistant.md`](../docs/specs/assistant.md).
+
+Tout tient dans le plan gratuit de Cloudflare. Aucune clé d'API, un seul secret : celui de Turnstile (anti-robot).
+
+## Trajet d'une question
+
+```
+ navigateur : cherche dans l'index, envoie la question et les slugs trouvés
+     |
+     v
+ origine -> secret, taille, format -> rafale -> Turnstile -> catalogue + articles -> compteurs -> modèle
+     |           |                      |          |              |                    |           |
+    403       503/400/413              429        403            503                  429       429/502
+```
+
+La réponse arrive en NDJSON : `{"s": source}` avant sa première citation, `{"d": texte}`, puis `{"done": true}` ou `{"error": code}`.
+À chaque refus, le navigateur affiche les articles trouvés par sa propre recherche.
+
+| Fichier | Rôle |
+|---|---|
+| `src/handler.js` | l'ordre des étapes ci-dessus |
+| `src/input.js` | tailles maximales et format de la requête |
+| `src/visitor.js` | origines, Turnstile, empreinte du visiteur |
+| `src/site.js` | lecture du catalogue et des articles sur angelo-lima.fr |
+| `src/quota.js` | compteurs du jour (Durable Object SQLite) |
+| `src/prompt.js` | consigne au modèle, contexte borné, coût en neurones |
+| `src/answer.js` | lecture du flux, contrôle des citations |
+| `../src/lib/assistant/search.mjs` | découpage et recherche, partagés avec le site |
+| `../src/lib/assistant/about.mjs` | présentation d'Angelo, la seule que le modèle reçoit |
+
+Employeurs et clients : ne jamais les écrire dans ce dépôt, et ne jamais envoyer au modèle la page À propos ou le CV.
+La consigne seule n'a pas suffi pendant les essais.
+
+## Développement
+
+```bash
+# à la racine du dépôt
+npm run build:essai      # site avec la clé Turnstile de test, dans .astro/essai
+npm run preview:essai    # http://localhost:4321
+
+# dans worker/
+npm ci
+npm run dev              # http://localhost:8787, modèle simulé
+npm test
+npm run check            # wrangler deploy --dry-run
+```
+
+`npm run dev` à la racine affiche aussi le chat. Dans une question, `[quota]`, `[panne]`, `[vide]` ou `[coupure]`
+déclenche le cas correspondant. Aucun appel à Workers AI : `wrangler.dev.jsonc` ne déclare pas de binding `ai`,
+parce que wrangler l'enverrait au vrai service même en local.
+
+Deux contrôles se lancent à la main : `node test/concurrency.mjs` (flux et 25 requêtes simultanées sur le vrai workerd)
+et `node test/cpu.mjs` (temps CPU, Linux seulement).
+
+## Mise en service
+
+L'ordre compte : le Worker lit un catalogue que le site doit déjà publier.
+
+1. **Fusionner la branche.** La clé de site est vide, donc rien ne s'affiche. Vérifier que
+   <https://angelo-lima.fr/assets/assistant/catalogue-fr.json> répond.
+2. **Créer le widget Turnstile** dans le tableau de bord Cloudflare, mode *Managed*, domaines `angelo-lima.fr` et
+   `www.angelo-lima.fr`. Noter la clé de site (publique) et la clé secrète.
+3. **Déployer le Worker**, dans `worker/` :
+   ```bash
+   npm ci
+   npx wrangler login
+   npm run deploy
+   npx wrangler secret put TURNSTILE_SECRET   # coller la clé secrète
+   ```
+   Entre les deux dernières commandes, le Worker refuse tout. L'adresse affichée doit être celle de
+   `ASSISTANT.url` dans `src/site.ts`.
+4. **Lancer le banc avec le vrai modèle** (section suivante) et lire les réponses, d'abord les deux questions sur les
+   employeurs. C'est aussi le premier essai réel de la lecture du flux : la forme exacte des morceaux envoyés par
+   Gemma 4 n'est pas décrite dans la documentation de Cloudflare. Si toutes les réponses sont vides, voir `SseReader`
+   dans `src/answer.js`.
+5. **Ouvrir** : mettre la clé de site dans `ASSISTANT.turnstileSiteKey` (`src/site.ts`), puis fusionner.
+6. **Vérifier en ligne**, en FR et en EN. Dans les métriques du Worker, regarder le temps CPU et les erreurs
+   « Exceeded CPU Limits » : voir « Limites connues ».
+
+## Banc d'essai
+
+```bash
+npm run build                 # à la racine
+npm run eval --prefix worker  # modèle simulé : vérifie la recherche et la chaîne, pas les réponses
+```
+
+Avec `CLOUDFLARE_ACCOUNT_ID` et `CLOUDFLARE_API_TOKEN` (jeton créé avec les droits Workers AI) dans l'environnement, il appelle le
+vrai modèle. Il s'arrête à 5 000 neurones par lancement (`NEURON_CAP` pour changer). Le prototype en consommait environ 130 par
+question, soit autour de 3 400 pour les 26. Ce quota est partagé avec le chat en ligne : deux passages dans la journée l'épuisent presque.
+
+Les contrôles automatiques signalent une source manquante, un refus trop long ou un vouvoiement. La lecture tranche.
+À relancer après tout changement de consigne, de modèle ou de recherche.
+
+## Plafonds
+
+| Quoi | Valeur | Où |
+|---|---|---|
+| Questions par visiteur et par jour | 15 | `QUESTIONS_PER_VISITOR_PER_DAY`, `wrangler.jsonc` |
+| Questions par jour, tout le site | 60 | `QUESTIONS_PER_DAY`, `wrangler.jsonc` |
+| Rafale | 5 par minute et par visiteur | `ratelimits`, `wrangler.jsonc` |
+| Entrée et sortie du modèle | 16 700 et 500 tokens | `src/prompt.js` |
+| Question, historique, articles, corps | 400 caractères, 6 messages, 8 articles, 24 Ko | `src/input.js` |
+
+Les compteurs repartent à minuit UTC, comme le quota de Workers AI. Une question est comptée avant l'appel au modèle et
+n'est jamais rendue, même si le modèle échoue. 60 questions au pire cas coûtent 9 927 neurones, sous les
+10 000 gratuits : un test échoue si une modification casse cette règle.
+
+Après un changement dans `wrangler.jsonc` : `npm run deploy`.
+
+## Couper le chat
+
+- **Le retirer du site** : vider `turnstileSiteKey` dans `src/site.ts` et fusionner. Effectif après le déploiement du site.
+- **Arrêter les réponses tout de suite** : `QUESTIONS_PER_DAY` à `"0"`, puis `npm run deploy`. Le bouton reste, et le
+  chat propose les articles trouvés par la recherche.
+- **Tout couper** : `npx wrangler delete`. Le chat bascule de la même façon sur la recherche.
+
+## Changer de modèle
+
+1. `MODEL` dans `wrangler.jsonc`.
+2. `NEURONS` dans `src/prompt.js` : son tarif par million de tokens, en entrée et en sortie. Lancer `npm test` : si le
+   test du pire cas échoue, baisser `MAX_INPUT_TOKENS` ou `QUESTIONS_PER_DAY`.
+3. `modelInput` dans le même fichier : `chat_template_kwargs` coupe le raisonnement de Gemma 4, à adapter.
+4. Relancer le banc avec le vrai modèle, puis `npm run deploy`.
+
+## Vie privée
+
+- L'adresse IP n'est jamais écrite. Le compteur porte une empreinte : HMAC de l'adresse et du jour avec le secret du
+  Worker, puis hachage avec un sel aléatoire du jour. Sel et empreintes sont effacés à minuit UTC.
+- Cloudflare peut restaurer un Durable Object SQLite à un état passé pendant 30 jours. D'anciennes empreintes peuvent
+  donc y subsister, avec leur sel. Sans le secret du Worker, elles ne permettent pas de retrouver une adresse.
+- Ni question ni réponse n'est stockée ou journalisée par ce code, et les journaux du Worker sont désactivés.
+  La conversation vit dans l'onglet du visiteur (`sessionStorage`).
+
+## Limites connues
+
+- **CPU** : le plan gratuit accorde 10 ms par requête. Sur un Celeron N5105, le code du Worker prend 2 ms (médiane) et 25 ms à
+  sa toute première exécution. Avec la lecture des articles, le réseau et le compteur, compter environ 8 à 12 ms de plus que le
+  témoin sans code. Rien ne garantit donc de passer à froid : c'est à lire dans les métriques. Si des requêtes sont
+  coupées, le chat bascule sur la recherche. Premier levier : baisser le nombre d'articles envoyés par `panel.ts`.
+- **100 000 requêtes par jour** pour tout le compte Workers. Un script peut les épuiser sans passer Turnstile : le chat
+  bascule alors sur la recherche, et les autres Workers du compte s'arrêtent aussi jusqu'à minuit UTC.
+- Des visiteurs derrière la même adresse (entreprise, école) partagent les 15 questions.
+- Un nouvel article met jusqu'à 20 minutes à être connu de l'assistant (caches de GitHub Pages et du Worker).
+- La disponibilité du binding Rate Limiting sur le plan gratuit n'est pas écrite dans la documentation consultée. Si le
+  déploiement la refuse, il faudra compter la rafale dans le Durable Object.
