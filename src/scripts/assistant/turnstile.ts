@@ -12,6 +12,7 @@ declare global {
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 const ACTION = 'assistant'; // vérifiée par le Worker (worker/src/visitor.js)
 const PATIENCE = 12_000;
+let tries = 0;
 
 function loadApi(): Promise<TurnstileApi> {
   if (window.turnstile) return Promise.resolve(window.turnstile);
@@ -23,7 +24,8 @@ function loadApi(): Promise<TurnstileApi> {
       reject(new Error('turnstile'));
     };
     const timer = setTimeout(fail, PATIENCE); // une requête en suspens ne déclenche ni onload ni onerror
-    s.src = SCRIPT;
+    // À la même adresse, Chrome rattache la nouvelle balise à la requête en suspens au lieu d'en lancer une.
+    s.src = tries++ ? `${SCRIPT}&essai=${tries}` : SCRIPT;
     s.async = true;
     s.onload = () => {
       if (!window.turnstile) return fail();

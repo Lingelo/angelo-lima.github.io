@@ -68,6 +68,8 @@ test('script en suspens : abandon après 12 s, puis nouvel essai avec un seul wi
   const second = p.take();
   await settle();
   assert.equal(p.scripts.length, 2, 'le script est redemandé');
+  assert.notEqual(p.scripts[1].src, p.scripts[0].src, 'à la même adresse, Chrome réutiliserait la requête en suspens');
+  for (const { src } of p.scripts) assert.match(src, /^https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js\?render=explicit(&|$)/);
   await p.load(p.scripts[0]); // le premier arrive en retard
   await p.load(p.scripts[1]);
   assert.equal(p.renders.length, 1);
