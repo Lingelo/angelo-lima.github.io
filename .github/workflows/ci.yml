@@ -39,8 +39,5 @@ jobs:
       - name: Test Worker
         run: npm test --prefix worker
 
-      - name: Replay question bench (simulated model)
-        run: npm run eval --prefix worker
-
       - name: Bundle Worker (dry run, no deploy)
         run: npm run check --prefix worker

@@ -1,4 +1,5 @@
 // Rendu Markdown minimal, nœud par nœud : jamais d'innerHTML avec du texte du modèle.
+import { hideOpenBold } from '../../lib/assistant/bold.mjs';
 import { safeUrl, type Source } from './client';
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
@@ -35,8 +36,7 @@ export function renderText(node: HTMLElement, text: string, sources: Source[], r
   let list: HTMLUListElement | undefined;
   let pre: HTMLElement | undefined;
   for (const raw of text.split('\n')) {
-    // Gras pas encore refermé, en cours d'écriture ou dans une réponse coupée : on n'affiche pas les étoiles.
-    const line = !pre && raw.split('**').length % 2 === 0 ? raw.replace(/\*\*(?=(?:(?!\*\*).)*$)/, '') : raw;
+    const line = pre ? raw : hideOpenBold(raw);
     if (/^\s*```/.test(line)) {
       if (pre) pre = undefined;
       else {

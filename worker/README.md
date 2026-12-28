@@ -87,7 +87,7 @@ npm run build                 # à la racine
 npm run eval --prefix worker  # modèle simulé : vérifie la recherche et la chaîne, pas les réponses
 ```
 
-Avec `CLOUDFLARE_ACCOUNT_ID` et `CLOUDFLARE_API_TOKEN` (jeton créé avec les droits Workers AI) dans l'environnement, il appelle le
+Avec `CLOUDFLARE_ACCOUNT_ID` et `CLOUDFLARE_API_TOKEN` (modèle de jeton « Workers AI » du tableau de bord, droits *Read* et *Edit*) dans l'environnement, il appelle le
 vrai modèle. Il s'arrête à 5 000 neurones par lancement (`NEURON_CAP` pour changer). Le prototype en consommait environ 130 par
 question, soit autour de 3 400 pour les 26. Ce quota est partagé avec le chat en ligne : deux passages dans la journée l'épuisent presque.
 
