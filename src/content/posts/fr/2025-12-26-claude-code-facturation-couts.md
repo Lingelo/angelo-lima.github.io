@@ -111,7 +111,7 @@ Sans abonnement, vous payez via l'API :
 - [Plafond de dépense mensuel](https://platform.claude.com/docs/en/api/rate-limits) selon votre palier ($500 au palier Start), que vous pouvez abaisser
 - Nécessite un compte Claude Console, avec ou sans clé API
 
-Si la variable `ANTHROPIC_API_KEY` est définie et que vous avez approuvé la clé, Claude Code [l'utilise à la place de votre abonnement](https://code.claude.com/docs/en/authentication), et vous payez l'API.
+Si la variable `ANTHROPIC_API_KEY` est définie et que vous avez approuvé la clé, Claude Code [l'utilise à la place de votre abonnement](https://code.claude.com/docs/en/authentication), et vous payez l'API. En mode non interactif (`claude -p`), la clé est toujours utilisée, sans demande d'approbation.
 
 ## Consommation typique
 
@@ -155,8 +155,8 @@ Réduit l'historique de conversation et donc les tokens en input à chaque promp
 ### 4. Choisir le bon modèle
 
 ```bash
-# Pour les tâches simples → Haiku (20x moins cher que Sonnet,
-# 4x au-delà de 100 000 tokens de prompt)
+# Pour les tâches simples → Haiku (20x moins cher que Sonnet en input
+# et output, 4x au-delà de 100 000 tokens de prompt)
 claude --model haiku
 
 # Pour les tâches légères et bien cadrées → Sonnet
