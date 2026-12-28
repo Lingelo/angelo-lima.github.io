@@ -23,8 +23,9 @@ export class Thread {
    */
   add(raw: string, page?: { article?: string }): boolean {
     const text = raw.trim().slice(0, 400);
-    if (!text || [this.asking, ...this.waiting].some((q) => q?.text === text)) return false;
-    this.waiting.push({ text, article: page?.article ?? '', followUp: !page });
+    const article = page?.article ?? '';
+    if (!text || [this.asking, ...this.waiting].some((q) => q?.text === text && q.article === article)) return false;
+    this.waiting.push({ text, article, followUp: !page });
     return true;
   }
 

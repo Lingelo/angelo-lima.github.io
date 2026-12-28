@@ -45,6 +45,15 @@ test('double clic : la même question n’est pas posée deux fois', () => {
   assert.equal(thread.add('Une ?', {}), true, 'réponse finie : on peut la reposer');
 });
 
+test('même phrase en cours sans article, puis depuis l’encadré : ce n’est pas la même question', () => {
+  const thread = new Thread();
+  thread.add('Combien ça coûte ?');
+  thread.next();
+  assert.equal(thread.add('Combien ça coûte ?', PAGE), true);
+  assert.equal(thread.add('Combien ça coûte ?', PAGE), false, 'double clic dans l’encadré');
+  assert.equal(thread.next().article, 'orca');
+});
+
 test('article favorisé : la question de l’encadré et ses suites seulement', () => {
   const thread = new Thread();
   thread.add('Avant ?');
