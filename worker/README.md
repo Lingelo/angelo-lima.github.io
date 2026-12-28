@@ -108,7 +108,7 @@ Les contrôles automatiques signalent une source manquante, un refus trop long o
 |---|---|---|
 | Questions par visiteur et par jour | 15 | `QUESTIONS_PER_VISITOR_PER_DAY`, `wrangler.jsonc` |
 | Questions par jour, tout le site | 60 | `QUESTIONS_PER_DAY`, `wrangler.jsonc` |
-| Rafale | 5 par minute et par visiteur | `ratelimits`, `wrangler.jsonc` |
+| Rafale | 5 par minute et par visiteur, très approximatif | `ratelimits`, `wrangler.jsonc` |
 | Entrée et sortie du modèle | 16 700 et 500 tokens | `src/prompt.js` |
 | Question, historique, articles, corps | 400 caractères, 6 messages, 8 articles, 24 Ko | `src/input.js` |
 
@@ -163,5 +163,5 @@ n'est facturé. Sur un plan payant, le dépassement le serait.
   bascule alors sur la recherche, et les autres Workers du compte s'arrêtent aussi jusqu'à minuit UTC.
 - Des visiteurs derrière la même adresse (entreprise, école) partagent les 15 questions.
 - Un nouvel article met jusqu'à 20 minutes à être connu de l'assistant (caches de GitHub Pages et du Worker).
-- La disponibilité du binding Rate Limiting sur le plan gratuit n'est pas écrite dans la documentation consultée. Si le
-  déploiement la refuse, il faudra compter la rafale dans le Durable Object.
+- **Rafale** : le plan gratuit accepte la limite, mais elle est très approximative. Mesuré en ligne : 2 refus sur
+  45 requêtes en 45 secondes, pour 5 par minute. Le plafond quotidien du Durable Object est la seule limite exacte.
