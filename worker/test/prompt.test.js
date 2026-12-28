@@ -7,7 +7,8 @@ import { POSTS } from './helpers.js';
 
 const base = { posts: POSTS, articles: [], question: 'Q ?', history: [], lang: 'fr', today: '2026-12-28' };
 
-// Estimé : des caractères choisis pour coûter plus d'un token pour deux octets dépassent ce calcul (README, « Coût estimé »).
+// Estimé : un visiteur qui choisit des caractères coûtant plus d'un token pour deux octets dépasse ce calcul, et peut faire
+// tomber le quota gratuit plus tôt. Le chat bascule alors sur la recherche, sans facturation sur le plan Free (README).
 test('coût estimé : 60 questions au pire cas restent sous les 10 000 neurones du jour', () => {
   const estimated = (MAX_INPUT_TOKENS * NEURONS.input + MAX_OUTPUT_TOKENS * NEURONS.output) / 1e6;
   assert.ok(60 * estimated < 10_000, `${60 * estimated}`);

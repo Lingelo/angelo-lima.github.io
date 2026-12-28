@@ -50,7 +50,8 @@ Hors périmètre : mémoire entre deux visites, statistiques d'usage, recherche 
 2. Le compteur est incrémenté avant l'appel au modèle, dans un bloc sans `await`. Il n'est jamais rendu en cas d'échec.
 3. Un secret Turnstile absent, ou une clé de test en production, refuse toutes les requêtes.
 4. Le coût estimé de 60 questions au pire cas reste sous 10 000 neurones : entrée et sortie sont bornées, un test le vérifie.
-   C'est une estimation, pas une garantie : voir « Coût estimé » dans [`worker/README.md`](../../worker/README.md#coût-estimé).
+   C'est une estimation, pas une garantie : un visiteur qui choisit des caractères coûteux en tokens peut épuiser le quota
+   gratuit avant la 60e question. Le chat bascule alors sur la recherche, sans facturation sur le plan Free. Voir « Coût estimé » dans [`worker/README.md`](../../worker/README.md#coût-estimé).
 5. Le contenu de la page À propos et du CV n'est jamais envoyé au modèle. Il reçoit une courte présentation publique, sans employeur ni client.
 6. Questions, réponses et adresses IP ne sont ni stockées ni journalisées.
 7. Clé de site vide : le HTML du site est identique, octet pour octet, à celui d'avant.
