@@ -269,7 +269,7 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
     if (box.hidden) {
       show();
       opener = ask?.from;
-    } else if (!ask || extra) return;
+    } else if (!ask) return;
     if (ask) add(ask.question, ask);
     // Sur écran tactile, donner le focus au champ ouvrirait le clavier par-dessus les suggestions ou la réponse.
     const write = matchMedia('(hover: hover)').matches || (ask && !ask.question.trim() && !extra);
