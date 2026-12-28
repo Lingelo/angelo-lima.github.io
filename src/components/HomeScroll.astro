@@ -33,7 +33,7 @@ const mailto = `mailto:${SITE.email}`;
 
 // With the chat on, its field replaces the two hero links, which stay for visitors without
 // JavaScript. The latest post is the featured one just below; the list is the cue's target, so the
-// cue becomes a real link (AskField also shows it without motion).
+// cue becomes a real link (AskField also shows it without motion). It is decorative only without the chat.
 const chat = !!assistantSiteKey;
 const Links = chat ? 'noscript' : Fragment;
 const cueHidden = chat ? {} : { 'aria-hidden': 'true' as const, tabindex: '-1' };
@@ -128,17 +128,14 @@ for (const w of [accentWord, K.title[1], C.giant]) warnMissingAccent(w, `home ${
       <p class="hs-eyebrow hs-hero__fade">{C.eyebrow}</p>
       <h1 id="hs-title" class="hs-title"><span class="hs-line"><span class="hs-w" style={word(0)}>{titleWords[0]}</span> <span class="hs-w" style={word(1)}>{titleWords[1]}</span></span><span class="hs-sr"> — </span><span class="hs-line"><span class:list={['hs-w', { 'hs-accent': accentIndex === 2 }]} style={word(2)}>{titleWords[2]}</span> <span class:list={['hs-w', { 'hs-accent': accentIndex === 3 }]} style={word(3)}>{titleWords[3]}</span></span></h1>
       <p class="hs-hero__sub hs-hero__fade">{C.sub}</p>
-      {chat && <AskField lang={lang} />}
-      <Links>
-      <div class="hs-hero__cta hs-hero__fade">
+      {/* Tags kept touching: without the chat, the HTML must match the site without it, spaces included. */
+      chat && <AskField lang={lang} />}<Links><div class="hs-hero__cta hs-hero__fade">
         {latest && <a class="hs-pill" href={postUrl(latest)}>{C.readLatest}</a>}
         <a class="hs-pill hs-pill--ghost" href="#recent">{C.all}</a>
-      </div>
-      </Links>
+      </div></Links>
     </div>
 
     <!-- Decorative cue (the "All articles" link above is the keyboard and screen-reader path). -->
-    {/* That holds without the chat; with it, this link is the path (see cueHidden). */}
     <a class={chat ? 'hs-cue hs-mono' : 'hs-cue'} href="#recent" {...cueHidden}><span>{C.cue}</span><i></i></a>
   </section>
 

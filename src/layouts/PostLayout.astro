@@ -185,9 +185,7 @@ const faqJsonLd =
                 ))}
               </dl>
             </section>
-          )}
-
-          {assistantSiteKey && <AskField lang={lang} article={post.data.slug} />}
+          )}{assistantSiteKey && <AskField lang={lang} article={post.data.slug} />}
 
           {post.data.tags.length > 0 && (
             <div class="post-tags-footer">
