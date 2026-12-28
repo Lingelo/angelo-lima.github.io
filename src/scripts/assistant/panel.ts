@@ -264,13 +264,15 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
   }
 
   function open({ focus = true, ask }: OpenOptions = {}) {
+    // Envoi vide pendant une réponse : souvent le second appui d'un double appui, le premier ayant vidé le champ.
+    const extra = !!ask && !ask.question.trim() && thread.busy;
     if (box.hidden) {
       show();
       opener = ask?.from;
-    } else if (!ask) return;
+    } else if (!ask || extra) return;
     if (ask) add(ask.question, ask);
     // Sur écran tactile, donner le focus au champ ouvrirait le clavier par-dessus les suggestions ou la réponse.
-    const write = matchMedia('(hover: hover)').matches || (ask && !ask.question.trim());
+    const write = matchMedia('(hover: hover)').matches || (ask && !ask.question.trim() && !extra);
     if (focus) (write ? input : body).focus({ preventScroll: true });
   }
   function show() {
