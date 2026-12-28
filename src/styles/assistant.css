@@ -23,6 +23,8 @@
 .ask-more{align-self:flex-start;padding:.6rem 0;border:0;background:none;color:var(--color-outline);font:500 .88rem var(--font-sans);cursor:pointer}
 .ask-msg{flex:none}
 .ask-user{align-self:flex-end;max-width:85%;padding:.55rem .85rem;background:var(--color-surface-high);white-space:pre-wrap;overflow-wrap:anywhere}
+.ask-later{border:1px dashed var(--color-outline);background:none}
+.ask-later small{display:block;margin-top:.2rem;color:var(--color-secondary);font-size:.8rem}
 .ask-bot{overflow-wrap:anywhere}
 /* Garde la question en haut du panneau pendant que la réponse s'écrit. */
 .ask-bot:last-child{min-height:70%}

@@ -1,8 +1,10 @@
-// Panneau de l'assistant. Chargé au premier clic sur le bouton (src/components/Assistant.astro).
+// Panneau de l'assistant. Chargé à la première action : bouton flottant (src/components/Assistant.astro)
+// ou champ de la page (src/components/AskField.astro).
 import css from '../../styles/assistant.css?inline';
-import { askWorker, AssistantError, fallbackAnswer, findArticles, type Lang, type Message, type Source } from './client';
+import { articlesToSend, askWorker, AssistantError, fallbackAnswer, findArticles, findSections, type Lang, type Message, type Source } from './client';
 import { el, renderSources, renderText } from './render';
 import { TEXTS } from './texts';
+import { Thread, type Question } from './thread';
 import { Guard } from './turnstile';
 
 export interface Options {
@@ -10,6 +12,11 @@ export interface Options {
   url: string;
   siteKey: string;
   indexUrl: string;
+}
+export interface OpenOptions {
+  focus?: boolean;
+  /** Envoi depuis un champ de la page. Question vide : le panneau s'ouvre, prêt à écrire. */
+  ask?: { question: string; article?: string; from: HTMLElement };
 }
 
 const OPEN = 'ask-open';
@@ -61,8 +68,11 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
   let log = readLog(KEY);
   let offset = 0;
   let current: AbortController | undefined;
+  const thread = new Thread();
   let drawn = false;
   let scroll = 0;
+  let unseen: HTMLElement | undefined; // question partie panneau fermé, à montrer à la réouverture
+  let opener: HTMLElement | undefined;
 
   const style = el('style');
   style.textContent = css;
@@ -121,9 +131,10 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
     const node = el('div', `ask-msg ask-${m.role}`);
     if (m.role === 'user') node.textContent = m.text;
     else fill(node, m);
-    body.append(node);
-    return node;
+    return place(node);
   }
+  /** Les questions en attente restent en dernier. */
+  const place = <T extends HTMLElement>(node: T): T => body.insertBefore(node, body.querySelector('.ask-later'));
   function home() {
     const hello = el('div', 'ask-hello');
     const icon = el('i', 'fas fa-robot ask-bot-ico');
@@ -134,7 +145,7 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
       const question = t.ideas[(offset + i) % t.ideas.length];
       const b = el('button', '', question);
       b.type = 'button';
-      b.onclick = () => submit(question);
+      b.onclick = () => add(question);
       const li = el('li');
       li.append(b);
       ideas.append(li);
@@ -156,15 +167,38 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
     body.scrollTop = log.length ? body.scrollHeight : 0;
   }
 
-  async function submit(raw: string) {
-    const question = raw.trim().slice(0, 400);
-    if (!question || current) return;
+  /** Pose une question, ou la met en attente si une réponse est en cours. `page` : elle vient d'un champ de la page. */
+  function add(raw: string, page?: { article?: string }): boolean {
+    const busy = thread.busy;
+    if (!thread.add(raw, page)) return false;
+    if (busy) {
+      const node = el('div', 'ask-msg ask-user ask-later', raw.trim().slice(0, 400));
+      node.append(el('small', '', t.waiting));
+      body.append(node);
+      body.scrollTop = body.scrollHeight;
+    } else answerNext();
+    // Ici et non dans answer() : au tour d'une question en attente, ce message couvrirait la réponse qui vient d'être annoncée.
+    status.textContent = busy ? t.waiting : t.thinking;
+    if (!page && !body.contains(document.activeElement) && document.activeElement !== input) body.focus({ preventScroll: true });
+    return true;
+  }
+  function answerNext() {
+    const question = thread.next();
+    if (!question) return;
+    body.querySelector('.ask-later')?.remove(); // la plus ancienne : c'est son tour
+    answer(question);
+  }
+  /** La question reste en haut : la réponse s'écrit dessous, sans faire défiler la lecture. */
+  function toTop(node: HTMLElement) {
+    if (box.hidden) unseen = node;
+    else body.scrollTop = node.offsetTop - body.offsetTop - 12;
+  }
+
+  async function answer({ text: question, article, followUp }: Question) {
     const mine = (current = new AbortController());
     send.disabled = true;
-    input.value = '';
-    grow();
 
-    const previous = log.filter((m) => m.role === 'user').at(-1)?.text ?? '';
+    const previous = (followUp && log.filter((m) => m.role === 'user').at(-1)?.text) || '';
     const history = log
       .filter((m) => m.role === 'user' || !m.notice)
       .slice(-HISTORY)
@@ -177,25 +211,24 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
     const node = el('div', 'ask-msg ask-bot');
     const live = el('div', 'ask-txt ask-wait', t.thinking);
     node.append(live);
-    body.append(node);
-    // La question reste en haut : la réponse s'écrit dessous, sans faire défiler la lecture.
-    body.scrollTop = asked.offsetTop - body.offsetTop - 12;
-    if (!body.contains(document.activeElement) && document.activeElement !== input) body.focus({ preventScroll: true });
-    status.textContent = t.thinking;
+    place(node);
+    toTop(asked);
 
     const search = findArticles(indexUrl, question, previous).catch(() => undefined);
-    let answer: Message;
+    const sections = article ? findSections(indexUrl, article, question, previous).catch(() => []) : [];
+    let reply: Message;
     let partial = '';
     let partialSources: Source[] = [];
     try {
       // La recherche en panne n'empêche pas de demander : le Worker a le catalogue.
-      const [found, token] = await Promise.all([
+      const [found, parts, token] = await Promise.all([
         search,
+        sections,
         guard.take(mine.signal).catch(() => {
           throw new AssistantError('bot');
         }),
       ]);
-      const articles = (found ?? []).slice(0, 8).map(({ doc, parts }) => ({ slug: doc.slug, parts }));
+      const articles = articlesToSend(found, article, parts);
       const result = await askWorker(url, { question, lang, history, articles, token }, mine.signal, (text, sources) => {
         if (mine.signal.aborted || !text) return;
         partial = text;
@@ -203,19 +236,20 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
         live.classList.remove('ask-wait');
         renderText(live, text, sources, t.source);
       });
-      answer = { role: 'bot', text: result.text, sources: result.sources };
+      reply = { role: 'bot', text: result.text, sources: result.sources };
     } catch (e) {
       if (mine.signal.aborted) return;
       const code = e instanceof AssistantError ? e.code : 'down';
-      answer = fallbackAnswer(t, { code, found: await search, question, lang, partial, partialSources });
+      reply = fallbackAnswer(t, { code, found: await search, question, lang, partial, partialSources });
     }
     if (mine.signal.aborted) return;
-    log.push(answer);
+    log.push(reply);
     save();
-    fill(node, answer);
-    status.textContent = [answer.text.replace(/\s*\[\d+\]|[*`]/g, ''), answer.notice].filter(Boolean).join(' ');
+    fill(node, reply);
+    status.textContent = [reply.text.replace(/\s*\[\d+\]|[*`]/g, ''), reply.notice].filter(Boolean).join(' ');
     current = undefined;
     send.disabled = false;
+    answerNext();
   }
 
   /** Sur mobile, le panneau couvre l'écran : le reste de la page devient inaccessible au clavier. */
@@ -229,8 +263,17 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
     }
   }
 
-  function open({ focus = true } = {}) {
-    if (!box.hidden) return;
+  function open({ focus = true, ask }: OpenOptions = {}) {
+    if (box.hidden) {
+      show();
+      opener = ask?.from;
+    } else if (!ask) return;
+    if (ask) add(ask.question, ask);
+    // Sur écran tactile, donner le focus au champ ouvrirait le clavier par-dessus les suggestions ou la réponse.
+    const write = matchMedia('(hover: hover)').matches || (ask && !ask.question.trim());
+    if (focus) (write ? input : body).focus({ preventScroll: true });
+  }
+  function show() {
     box.hidden = false;
     button.hidden = true;
     button.setAttribute('aria-expanded', 'true');
@@ -239,10 +282,10 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
     if (drawn) body.scrollTop = scroll;
     else draw();
     drawn = true;
+    if (unseen) toTop(unseen);
+    unseen = undefined;
     trap(true);
     guard.start().catch(() => {}); // une nouvelle tentative aura lieu à l'envoi
-    // Sur écran tactile, donner le focus au champ ouvrirait le clavier par-dessus les suggestions.
-    if (focus) (matchMedia('(hover: hover)').matches ? input : body).focus({ preventScroll: true });
   }
   function hide() {
     trap(false);
@@ -251,7 +294,10 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
     button.hidden = false;
     button.setAttribute('aria-expanded', 'false');
     store.set(OPEN, '');
-    button.focus({ preventScroll: true });
+    // Tant qu'un champ de la page est à l'écran, le bouton flottant est masqué et ne peut pas recevoir le focus.
+    const masked = getComputedStyle(button).visibility === 'hidden';
+    const back = masked && (opener ?? document.querySelector<HTMLElement>('.ask-q [type=submit]'));
+    (back || button).focus({ preventScroll: true });
   }
 
   close.onclick = hide;
@@ -264,6 +310,7 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
   reset.onclick = () => {
     current?.abort();
     current = undefined;
+    thread.reset();
     send.disabled = false;
     log = [];
     save();
@@ -271,15 +318,20 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
     draw();
     input.focus();
   };
+  function write() {
+    if (thread.busy || !add(input.value)) return; // pendant une réponse, le texte reste dans le champ
+    input.value = '';
+    grow();
+  }
   form.onsubmit = (e) => {
     e.preventDefault();
-    submit(input.value);
+    write();
   };
   input.oninput = grow;
   input.onkeydown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
-      submit(input.value);
+      write();
     }
   };
   box.addEventListener('keydown', (e) => {
