@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "blog-assistant",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+
+  // Rien n'est journalisé : ni questions, ni réponses, ni en-têtes (qui contiennent l'adresse IP).
+  "observability": { "enabled": false },
+
+  "vars": {
+    "SITE_ORIGIN": "https://angelo-lima.fr",
+    "ALLOWED_ORIGINS": "https://angelo-lima.fr,https://www.angelo-lima.fr",
+    "MODEL": "@cf/google/gemma-4-26b-a4b-it",
+    // Coût estimé de 60 questions au pire cas : sous les 10 000 neurones gratuits du jour (README, « Coût estimé »).
+    "QUESTIONS_PER_VISITOR_PER_DAY": "15",
+    "QUESTIONS_PER_DAY": "60"
+  },
+  // Secret à poser avant l'ouverture : TURNSTILE_SECRET. Absent, le Worker refuse tout.
+
+  "ai": { "binding": "AI" },
+  "ratelimits": [
+    // Rafale : 5 questions par minute et par visiteur. `period` : 10 ou 60 secondes seulement.
+    { "name": "BURST", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }
+  ],
+  "durable_objects": { "bindings": [{ "name": "QUOTA", "class_name": "Quota" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Quota"] }]
+}

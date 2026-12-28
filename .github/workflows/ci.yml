@@ -24,7 +24,20 @@ jobs:
       - name: Type-check (astro check)
         run: npm run check
 
+      - name: Test assistant search
+        run: npm test
+
       - name: Build site (test only)
         env:
           TZ: Europe/Paris
         run: npm run build
+
+      # Worker de l'assistant : aucun secret, aucun appel à Cloudflare, modèle simulé.
+      - name: Install Worker dependencies
+        run: npm ci --prefix worker
+
+      - name: Test Worker
+        run: npm test --prefix worker
+
+      - name: Bundle Worker (dry run, no deploy)
+        run: npm run check --prefix worker
