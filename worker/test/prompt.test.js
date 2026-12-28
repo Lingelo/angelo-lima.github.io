@@ -7,9 +7,10 @@ import { POSTS } from './helpers.js';
 
 const base = { posts: POSTS, articles: [], question: 'Q ?', history: [], lang: 'fr', today: '2026-12-28' };
 
-test('60 questions au pire cas restent sous les 10 000 neurones du jour', () => {
-  const worst = (MAX_INPUT_TOKENS * NEURONS.input + MAX_OUTPUT_TOKENS * NEURONS.output) / 1e6;
-  assert.ok(60 * worst < 10_000, `${60 * worst}`);
+// Estimé : des caractères choisis pour coûter plus d'un token pour deux octets dépassent ce calcul (README, « Coût estimé »).
+test('coût estimé : 60 questions au pire cas restent sous les 10 000 neurones du jour', () => {
+  const estimated = (MAX_INPUT_TOKENS * NEURONS.input + MAX_OUTPUT_TOKENS * NEURONS.output) / 1e6;
+  assert.ok(60 * estimated < 10_000, `${60 * estimated}`);
 });
 
 test('le contexte reste borné avec un catalogue réel, de longs articles et un visiteur bavard', () => {

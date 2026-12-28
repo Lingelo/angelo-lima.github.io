@@ -14,7 +14,7 @@
     "SITE_ORIGIN": "https://angelo-lima.fr",
     "ALLOWED_ORIGINS": "https://angelo-lima.fr,https://www.angelo-lima.fr",
     "MODEL": "@cf/google/gemma-4-26b-a4b-it",
-    // 60 questions au pire cas tiennent sous les 10 000 neurones gratuits du jour (src/prompt.js).
+    // Coût estimé de 60 questions au pire cas : sous les 10 000 neurones gratuits du jour (README, « Coût estimé »).
     "QUESTIONS_PER_VISITOR_PER_DAY": "15",
     "QUESTIONS_PER_DAY": "60"
   },

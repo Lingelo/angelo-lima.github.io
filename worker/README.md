@@ -113,10 +113,21 @@ Les contrôles automatiques signalent une source manquante, un refus trop long o
 | Question, historique, articles, corps | 400 caractères, 6 messages, 8 articles, 24 Ko | `src/input.js` |
 
 Les compteurs repartent à minuit UTC, comme le quota de Workers AI. Une question est comptée avant l'appel au modèle et
-n'est jamais rendue, même si le modèle échoue. 60 questions au pire cas coûtent 9 927 neurones, sous les
-10 000 gratuits : un test échoue si une modification casse cette règle.
+n'est jamais rendue, même si le modèle échoue.
 
 Après un changement dans `wrangler.jsonc` : `npm run deploy`.
+
+### Coût estimé
+
+60 questions au pire cas coûtent 9 927 neurones **estimés**, sous les 10 000 gratuits. Un test échoue si une modification
+fait dépasser cette estimation.
+
+Le Worker n'a pas le découpage en tokens du modèle, il le déduit de la longueur : 3,2 caractères par token pour le site
+(le plus bas mesuré sur le banc), 2 octets par token pour le texte du visiteur. Des caractères rares peuvent coûter
+davantage. Un visiteur qui les choisit exprès peut donc faire tomber le quota gratuit avant la 60e question.
+
+Dans ce cas, Workers AI refuse l'appel et le chat bascule sur la recherche jusqu'à minuit UTC. Sur le plan Free, rien
+n'est facturé. Sur un plan payant, le dépassement le serait.
 
 ## Couper le chat
 
@@ -129,7 +140,7 @@ Après un changement dans `wrangler.jsonc` : `npm run deploy`.
 
 1. `MODEL` dans `wrangler.jsonc`.
 2. `NEURONS` dans `src/prompt.js` : son tarif par million de tokens, en entrée et en sortie. Lancer `npm test` : si le
-   test du pire cas échoue, baisser `MAX_INPUT_TOKENS` ou `QUESTIONS_PER_DAY`.
+   test du coût estimé échoue, baisser `MAX_INPUT_TOKENS` ou `QUESTIONS_PER_DAY`.
 3. `modelInput` dans le même fichier : `chat_template_kwargs` coupe le raisonnement de Gemma 4, à adapter.
 4. Relancer le banc avec le vrai modèle, puis `npm run deploy`.
 

@@ -5,7 +5,8 @@ import { chunk } from '../../src/lib/assistant/search.mjs';
 
 // Neurones par million de tokens (entrée, sortie), tarif de Gemma 4 26B.
 export const NEURONS = { input: 9091, output: 27273 };
-// Entrée et sortie sont bornées pour que 60 questions au pire cas tiennent sous 10 000 neurones.
+// Entrée et sortie sont bornées pour que le coût estimé de 60 questions au pire cas tienne sous 10 000 neurones.
+// Estimé : les tokens sont déduits de la longueur du texte. Limite expliquée dans worker/README.md, « Coût estimé ».
 export const MAX_INPUT_TOKENS = 16_700;
 export const MAX_OUTPUT_TOKENS = 500; // la plus longue réponse du banc en fait 302
 const CHARS_PER_TOKEN = 3.2; // le plus bas mesuré sur le banc (de 3,2 à 4,4)
