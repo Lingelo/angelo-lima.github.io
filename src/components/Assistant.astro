@@ -1,0 +1,71 @@
+---
+// Bouton de l'assistant. Ne rend rien tant que la clé de site Turnstile est vide (src/site.ts).
+// La page ne porte que ce bouton et son lanceur ; panneau, styles, index et Turnstile viennent au clic.
+import type { Lang } from '../site';
+import { assistantSiteKey, assistantUrl } from '../lib/assistant/config';
+import { searchIndexUrl } from '../lib/assistant/build';
+interface Props { lang: Lang }
+const { lang } = Astro.props as Props;
+const label = lang === 'en' ? 'Ask the blog' : 'Demander au blog';
+const failed = lang === 'en' ? 'Unavailable, try again' : 'Indisponible, réessaie';
+const indexUrl = assistantSiteKey ? await searchIndexUrl(lang) : '';
+---
+{assistantSiteKey && (
+  <>
+    <style is:inline>
+      .ask-fab{position:fixed;right:1.5rem;bottom:1.5rem;z-index:40;display:inline-flex;align-items:center;gap:.6rem;min-height:2.75rem;padding:.8rem 1.1rem;border:0;background:var(--color-primary);color:#131313;font:600 .95rem var(--font-sans);cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+      .ask-fab:hover{background:var(--color-primary-dim)}
+      .ask-fab[hidden]{display:none}
+      .ask-fab.ask-away:not(:focus-visible){opacity:0;pointer-events:none}
+      .ask-fab:focus-visible{outline:2px solid var(--color-on-surface);outline-offset:2px}
+      @media(max-width:640px){.ask-fab{right:1rem;bottom:1rem;padding:.9rem}.ask-fab:not(.ask-failed) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+      @media print{.ask-fab{display:none}}
+    </style>
+    <button type="button" class="ask-fab" id="ask-fab" aria-expanded="false" data-url={assistantUrl} data-key={assistantSiteKey} data-index={indexUrl} data-failed={failed}>
+      <i class="fas fa-comment-dots" aria-hidden="true"></i><span aria-live="polite">{label}</span>
+    </button>
+    <script>
+      const button = document.getElementById('ask-fab') as HTMLButtonElement;
+      const { url, key, index, failed } = button.dataset as Record<string, string>;
+      let panel: Promise<{ open(options?: { focus?: boolean }): void }> | undefined;
+      const open = (focus: boolean) => {
+        panel ??= import('../scripts/assistant/panel').then((m) => m.createPanel({ button, url, siteKey: key, indexUrl: index }));
+        panel.then(
+          (p) => p.open({ focus }),
+          () => {
+            panel = undefined;
+            button.classList.add('ask-failed');
+            button.querySelector('span')!.textContent = failed;
+          },
+        );
+      };
+      button.onclick = () => open(true);
+
+      // Conversation gardée d'une page à l'autre. Sur mobile, le plein écran masquerait l'article choisi.
+      try {
+        if (sessionStorage.getItem('ask-open') && innerWidth > 640) open(false);
+      } catch {
+        // stockage bloqué
+      }
+
+      // Le bouton s'efface quand un lien de pagination ou de pied de page passe dessous.
+      let watcher: IntersectionObserver | undefined;
+      const watch = () => {
+        watcher?.disconnect();
+        const r = button.getBoundingClientRect();
+        if (!r.width) return;
+        const under = new Set<Element>();
+        watcher = new IntersectionObserver(
+          (entries) => {
+            for (const e of entries) e.isIntersecting ? under.add(e.target) : under.delete(e.target);
+            button.classList.toggle('ask-away', under.size > 0);
+          },
+          { rootMargin: `${-Math.floor(r.top)}px 0px 0px ${-Math.floor(r.left)}px` },
+        );
+        document.querySelectorAll('.page-link, .post-pagination a, .footer-link').forEach((a) => watcher!.observe(a));
+      };
+      watch();
+      addEventListener('resize', watch, { passive: true });
+    </script>
+  </>
+)}
