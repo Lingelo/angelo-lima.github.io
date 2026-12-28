@@ -31,13 +31,17 @@ const indexUrl = assistantSiteKey ? await searchIndexUrl(lang) : '';
       const button = document.getElementById('ask-fab') as HTMLButtonElement;
       const { url, key, index, failed } = button.dataset as Record<string, string>;
       let panel: Promise<ReturnType<typeof createPanel>> | undefined;
-      const open = (options?: OpenOptions, onfail?: () => void) => {
+      const open = (options?: OpenOptions, field?: { settled(): void; fail(): void }) => {
         panel ??= import('../scripts/assistant/panel').then((m) => m.createPanel({ button, url, siteKey: key, indexUrl: index }));
         panel.then(
-          (p) => p.open(options),
+          (p) => {
+            field?.settled();
+            p.open(options);
+          },
           () => {
             panel = undefined;
-            if (onfail) return onfail(); // le bouton flottant est masqué : c'est le champ qui le dit
+            field?.settled();
+            if (field) return field.fail(); // le bouton flottant est masqué : c'est le champ qui le dit
             button.classList.add('ask-failed');
             button.querySelector('span')!.textContent = failed;
           },
@@ -49,17 +53,33 @@ const indexUrl = assistantSiteKey ? await searchIndexUrl(lang) : '';
       const form = document.querySelector<HTMLFormElement>('.ask-q');
       if (form) {
         const field = form.querySelector('textarea')!;
+        const pending = (on: boolean) => {
+          form.classList.toggle('ask-sent', on);
+          form.querySelector('[role=status]')!.textContent = on ? form.dataset.sent! : '';
+        };
         form.onsubmit = (e) => {
           e.preventDefault();
           const from = (e.submitter ?? form.querySelector('button')) as HTMLButtonElement;
           const typed = field.value;
           if (!from.value) field.value = ''; // vidé tout de suite : un double clic n'envoie rien de plus
           field.setCustomValidity('');
-          open({ ask: { question: from.value || typed, article: form.dataset.article, from } }, () => {
-            field.value ||= typed;
-            field.setCustomValidity(form.dataset.failed!);
-            field.reportValidity();
-          });
+          const question = from.value || typed;
+          // Attente montrée après 250 ms seulement : un panneau déjà chargé ne fait rien clignoter.
+          const slow = question.trim() ? setTimeout(pending, 250, true) : undefined;
+          open(
+            { ask: { question, article: form.dataset.article, from } },
+            {
+              settled() {
+                clearTimeout(slow);
+                pending(false);
+              },
+              fail() {
+                field.value ||= typed;
+                field.setCustomValidity(form.dataset.failed!);
+                field.reportValidity();
+              },
+            },
+          );
         };
         field.onkeydown = (e) => {
           if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;

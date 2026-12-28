@@ -50,7 +50,11 @@ Hors périmètre : mémoire entre deux visites, statistiques d'usage, recherche 
 `src/components/AskField.astro` : dans le hero de l'accueil, avec des suggestions tirées de la liste du panneau
 (`HOME_IDEAS`, `src/scripts/assistant/texts.ts`), et à la fin de chaque article.
 
-- **Envoi** : le panneau s'ouvre et pose la question, à la suite de la conversation s'il y en a une. Champ vide : il s'ouvre, prêt à écrire.
+- **Envoi** : le panneau s'ouvre et pose la question, à la suite de la conversation s'il y en a une. Champ vide : il s'ouvre, prêt à écrire,
+  sauf pendant une réponse (second appui d'un double appui) : il ne prend pas le focus. Panneau lent à charger : « Demander » affiche « … »
+  et un message est annoncé.
+- **Écran peu haut** (accueil) : le repère « Articles » garde sa place sous le champ. Sous 800 px, une seule suggestion sur mobile et aucune
+  sur ordinateur ; sous 740 px, aucune. Sinon la liste d'articles descendrait.
 - **Une réponse à la fois** : les questions suivantes attendent leur tour, visibles dans le panneau (`src/scripts/assistant/thread.ts`).
   La file ne survit pas à un changement de page.
 - **Article favorisé** : pour la question envoyée depuis l'encadré et ses suites, jusqu'à « Nouvelle conversation » ou un changement

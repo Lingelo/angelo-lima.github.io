@@ -25,7 +25,7 @@ export interface Texts {
   ideas: string[];
 }
 
-/** Suggestions reprises sous le champ de l'accueil : leur rang dans `ideas`. La troisième est masquée sur mobile. */
+/** Suggestions reprises sous le champ de l'accueil : leur rang dans `ideas`. Mobile ou écran peu haut : moins, ou aucune (AskField.astro). */
 export const HOME_IDEAS = [1, 5, 6];
 
 export const TEXTS: Record<'fr' | 'en', Texts> = {

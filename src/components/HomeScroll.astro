@@ -135,7 +135,9 @@ for (const w of [accentWord, K.title[1], C.giant]) warnMissingAccent(w, `home ${
       </div></Links>
     </div>
 
-    <!-- Decorative cue (the "All articles" link above is the keyboard and screen-reader path). -->
+    {/* With the chat, the cue is the visible path to the list, for the keyboard and screen readers too; AskField
+        keeps room for it under the field. The comment below only holds without the chat, whose HTML must not change. */
+    !chat && <Fragment set:html={'<!-- Decorative cue (the "All articles" link above is the keyboard and screen-reader path). -->'} />}
     <a class={chat ? 'hs-cue hs-mono' : 'hs-cue'} href="#recent" {...cueHidden}><span>{C.cue}</span><i></i></a>
   </section>
 
