@@ -37,7 +37,7 @@ Hors périmètre : mémoire entre deux visites, statistiques d'usage, recherche 
 |---|---|---|---|
 | Recherche | BM25 dans le navigateur, index produit au build | 10 ms de CPU par requête sur le plan Free | un index à télécharger à la première question |
 | Ce que le client envoie | slugs et numéros de sections (entiers) | il ne peut pas fournir de texte présenté comme un article | le Worker relit les articles lui-même |
-| Numéros de sections | en plus des slugs | garde les réglages validés par le prototype : 3 articles entiers, puis des extraits | le découpage est un module partagé |
+| Numéros de sections | en plus des slugs | les sections trouvées ont toujours leur place ; jusqu'à 3 articles entiers remplissent le reste, du plus au moins pertinent | le découpage est un module partagé ; le troisième article est souvent coupé |
 | Catalogue | JSON publié par le site, gardé 5 min | une publication est prise en compte sans redéployer | jusqu'à 20 min de retard avec le cache de GitHub Pages |
 | Compteurs | un seul Durable Object, SQLite | incrément atomique, visiteur et total ensemble | une seule région, quelques dizaines de ms |
 | Cache des articles | mémoire du Worker | la Cache API n'est pas annoncée comme active sur workers.dev | vide à chaque nouvelle instance |

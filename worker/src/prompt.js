@@ -9,7 +9,8 @@ export const NEURONS = { input: 9091, output: 27273 };
 export const MAX_INPUT_TOKENS = 16_700;
 export const MAX_OUTPUT_TOKENS = 500; // la plus longue réponse du banc en fait 302
 const CHARS_PER_TOKEN = 3.2; // le plus bas mesuré sur le banc (de 3,2 à 4,4)
-const FULL_ARTICLES = 3; // envoyés en entier : avec des extraits seuls, le modèle niait des détails présents ailleurs
+// En plus des sections trouvées : avec elles seules, le modèle niait des détails présents ailleurs dans l'article.
+const FULL_ARTICLES = 3;
 const FULL_CHARS = 14_000;
 
 export const siteTokens = (text) => Math.ceil(text.length / CHARS_PER_TOKEN);
@@ -73,29 +74,42 @@ export function buildMessages({ posts, articles, question, history, lang, today 
 
   // Place laissée aux articles, en caractères. Elle se réduit d'elle-même quand le catalogue grandit.
   let room = Math.floor((MAX_INPUT_TOKENS - siteTokens(system) - clientTokens(asked) - 100) * CHARS_PER_TOKEN);
-  const blocks = [];
-  const add = (open, text, close) => {
-    const space = room - open.length - close.length - 3;
-    if (space < 400) return 0;
-    const kept = text.slice(0, space);
-    blocks.push(`${open}\n${kept}\n${close}`);
-    room -= open.length + close.length + kept.length + 3;
-    return kept.length;
-  };
-  const extracts = (a, from = 0) => {
+  const cost = (block) => block.length + 1; // avec son retour à la ligne
+
+  // D'abord les sections trouvées par la recherche : chacune réserve sa place, entière.
+  const plans = articles.map((a) => {
     const sections = chunk(a.body);
+    const extracts = [];
     for (const n of a.parts) {
       const c = sections[n];
-      // Déjà lu dans la partie envoyée en entier ?
-      if (!c || (from && a.body.indexOf(c.text.slice(0, 80)) < from)) continue;
-      add(`<extrait article="${a.id}" date="${a.date}" section="${attribute(c.head)}">`, c.text, '</extrait>');
+      if (!c) continue;
+      const block = `<extrait article="${a.id}" date="${a.date}" section="${attribute(c.head)}">\n${c.text}\n</extrait>`;
+      if (cost(block) > room) continue;
+      room -= cost(block);
+      extracts.push({ block, end: a.body.indexOf(c.text) + c.text.length });
     }
-  };
-  for (const a of articles.slice(0, FULL_ARTICLES)) {
-    const sent = add(`<article id="${a.id}" date="${a.date}" titre="${attribute(a.title)}">`, a.body.slice(0, FULL_CHARS), '</article>');
-    if (sent < a.body.length) extracts(a, sent);
+    return { a, extracts, full: '' };
+  });
+
+  // Puis le début des articles les plus pertinents, dans ce qui reste. Une section lue en entier dans ce début rend sa
+  // place : on suppose qu'elles le sont toutes, puis on écarte celle qui finit le plus loin tant que ça ne tient pas.
+  for (const plan of plans.slice(0, FULL_ARTICLES)) {
+    const { id, date, title, body } = plan.a;
+    const wrap = (text) => `<article id="${id}" date="${date}" titre="${attribute(title)}">\n${text}\n</article>`;
+    const read = [...plan.extracts].sort((x, y) => x.end - y.end);
+    for (;;) {
+      const available = room + read.reduce((sum, e) => sum + cost(e.block), 0);
+      const length = Math.min(body.length, FULL_CHARS, available - cost(wrap('')));
+      if (length >= Math.max(read.at(-1)?.end ?? 0, Math.min(400, body.length))) {
+        plan.full = wrap(body.slice(0, length));
+        plan.extracts = plan.extracts.filter((e) => !read.includes(e));
+        room = available - cost(plan.full);
+        break;
+      }
+      if (!read.pop()) break; // trop peu de place pour que ce soit utile
+    }
   }
-  for (const a of articles.slice(FULL_ARTICLES)) extracts(a);
+  const blocks = plans.flatMap(({ full, extracts }) => [full, ...extracts.map((e) => e.block)]).filter(Boolean);
 
   return [
     { role: 'system', content: system },
