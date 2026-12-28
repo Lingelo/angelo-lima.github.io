@@ -133,6 +133,22 @@ test('site illisible : refus sans entamer le compteur ; un article manquant ne b
   }
 });
 
+test('le site tombe après une première question : la version précédente est servie', async () => {
+  for (const failure of [{ down: true }, { articlesDown: true }]) {
+    const site = {};
+    const { ask, calls, clock } = setup({ site });
+    await (await ask()).text();
+    Object.assign(site, failure);
+    clock.now += 60 * 60_000; // au-delà des deux durées de garde
+    const read = calls.urls.length;
+    const r = await ask();
+    assert.equal(r.status, 200, JSON.stringify(failure));
+    assert.deepEqual((await events(r)).at(-1), { done: true });
+    assert.equal(calls.urls.slice(read).filter((u) => !u.includes('siteverify')).length, 2, 'le site a bien été redemandé');
+    assert.ok(calls.model[1].messages[1].content.includes('Texte officiel de article-recent'));
+  }
+});
+
 test('nouvelle publication : prise en compte après 5 minutes, sans redéployer', async () => {
   const site = { posts: POSTS };
   const { ask, calls, clock } = setup({ site });

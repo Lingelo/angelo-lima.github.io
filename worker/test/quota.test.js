@@ -51,6 +51,15 @@ test('l’empreinte reçue n’est pas stockée telle quelle, et change chaque j
   assert.notEqual(all[0].who, first);
 });
 
+test('minuit passe pendant le hachage : la question compte pour le nouveau jour', async () => {
+  const { store, storage, clock } = make(Date.parse('2026-12-28T23:59:59.999Z'));
+  const pending = store.take('v', { perVisitor: 1, total: 60 }); // s'arrête au calcul de l'empreinte
+  clock.now += 1;
+  assert.ok((await pending).ok);
+  assert.deepEqual(rows(storage, 'used').map((x) => [x.day, x.n]), [['2026-12-29', 1], ['2026-12-29', 1]]);
+  assert.deepEqual(await store.take('v', { perVisitor: 1, total: 60 }), { ok: false, reason: 'visitor_quota' });
+});
+
 test('minuit UTC : compteurs remis à zéro, alarme posée pour effacer sans visite', async () => {
   const { store, storage, clock } = make(Date.parse('2026-12-28T23:59:59Z'));
   assert.ok((await store.take('v', { perVisitor: 1, total: 60 })).ok);
