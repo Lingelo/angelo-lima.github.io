@@ -11,7 +11,7 @@
     "preview": "astro preview",
     "preview:essai": "astro preview --outDir .astro/essai --host 127.0.0.1",
     "check": "astro check",
-    "test": "node --test \"src/**/*.test.mjs\"",
+    "test": "node --experimental-strip-types --test \"src/**/*.test.mjs\"",
     "astro": "astro"
   },
   "dependencies": {
