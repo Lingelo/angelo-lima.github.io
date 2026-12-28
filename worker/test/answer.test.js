@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { answerStream, AnswerFilter, SseReader } from '../src/answer.js';
 import { sseStream } from '../dev/fake-model.js';
-import { events, textOf } from './helpers.js';
+import { events, gemma, textOf } from './helpers.js';
 
 const SOURCES = [11, 22, 3].map((id) => ({ id, url: `/fr/a${id}/`, title: `A${id}`, date: '2026-01-01' }));
 
@@ -68,6 +68,34 @@ test('flux vide, fait de blancs, coupé ou en erreur : jamais de {done}', async 
   assert.deepEqual(await last(sseStream('Bonjour à tous', { breakAt: 1 })), { error: 'model' });
   const bad = new Response('data: {"errors":[{"message":"x"}]}\n\n').body;
   assert.deepEqual(await last(bad), { error: 'model' });
+});
+
+test('vrai flux de Gemma 4 : {done} seulement si la réponse est allée au bout', async () => {
+  const read = (raw) => events(new Response(answerStream(new Response(raw).body, SOURCES)));
+  const complete = await read(gemma('stop'));
+  assert.equal(textOf(complete), 'La pom');
+  assert.deepEqual(complete.at(-1), { done: true });
+
+  const cut = {
+    'plafond de tokens atteint': gemma('length'),
+    'fermé juste avant [DONE]': gemma('stop').replace('data: [DONE]\n\n', ''),
+    'fermé en plein texte': gemma('stop').split('\n\n').slice(0, 3).join('\n\n'),
+  };
+  for (const [name, raw] of Object.entries(cut)) {
+    const list = await read(raw);
+    assert.equal(textOf(list), 'La pom', name);
+    assert.deepEqual(list.at(-1), { error: 'model' }, name);
+    assert.ok(!list.some((e) => e.done), name);
+  }
+});
+
+test('modèle simulé : même forme de fin que le vrai flux', async () => {
+  const shape = (raw) => raw.trim().split('\n\n').slice(-4).map((l) => {
+    if (l === 'data: [DONE]') return l;
+    const { choices, response, usage } = JSON.parse(l.slice(5));
+    return { finish: choices?.map((c) => c.finish_reason), response, usage: Object.keys(usage ?? {}).filter((k) => /^(prompt|completion)_tokens$/.test(k)) };
+  });
+  assert.deepEqual(shape(await new Response(sseStream('Bonjour')).text()), shape(gemma('stop')));
 });
 
 test('le visiteur part : le modèle est arrêté', async () => {

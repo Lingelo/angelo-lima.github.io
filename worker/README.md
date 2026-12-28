@@ -19,6 +19,15 @@ Tout tient dans le plan gratuit de Cloudflare. Aucune clé d'API, un seul secret
 La réponse arrive en NDJSON : `{"s": source}` avant sa première citation, `{"d": texte}`, puis `{"done": true}` ou `{"error": code}`.
 À chaque refus, le navigateur affiche les articles trouvés par sa propre recherche.
 
+Forme du flux de Gemma 4, relevée le 28/12/2026 sur deux réponses (extraits : `test/gemma-stop.txt`, `test/gemma-length.txt`) :
+
+1. des morceaux `choices[0].delta.content` ;
+2. un morceau sans texte, avec `finish_reason` à `stop` (réponse finie) ou `length` (plafond de tokens atteint) ;
+3. un morceau sans `choices`, puis `{"response":"","usage":…}` avec la consommation totale ;
+4. `data: [DONE]`, toujours en dernier.
+
+`length`, ou un flux fermé sans `[DONE]`, donne `{"error":"model"}` : une réponse coupée n'est jamais annoncée comme complète.
+
 | Fichier | Rôle |
 |---|---|
 | `src/handler.js` | l'ordre des étapes ci-dessus |
@@ -73,9 +82,8 @@ L'ordre compte : le Worker lit un catalogue que le site doit déjà publier.
    Entre les deux dernières commandes, le Worker refuse tout. L'adresse affichée doit être celle de
    `ASSISTANT.url` dans `src/site.ts`.
 4. **Lancer le banc avec le vrai modèle** (section suivante) et lire les réponses, d'abord les deux questions sur les
-   employeurs. C'est aussi le premier essai réel de la lecture du flux : la forme exacte des morceaux envoyés par
-   Gemma 4 n'est pas décrite dans la documentation de Cloudflare. Si toutes les réponses sont vides, voir `SseReader`
-   dans `src/answer.js`.
+   employeurs. C'est aussi le premier passage du Worker entier sur le vrai modèle. Une réponse coupée y est signalée avec
+   sa cause : voir « Forme du flux ».
 5. **Ouvrir** : mettre la clé de site dans `ASSISTANT.turnstileSiteKey` (`src/site.ts`), puis fusionner.
 6. **Vérifier en ligne**, en FR et en EN. Dans les métriques du Worker, regarder le temps CPU et les erreurs
    « Exceeded CPU Limits » : voir « Limites connues ».

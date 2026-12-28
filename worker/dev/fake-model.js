@@ -2,12 +2,28 @@
 // Le mot-clé [panne], [quota], [vide] ou [coupure] dans la question déclenche le cas voulu.
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Découpe volontairement au milieu des citations et des caractères accentués. */
+const event = (data) => `data: ${JSON.stringify(data)}\n\n`;
+const piece = (delta) => event({ choices: [{ index: 0, delta: { reasoning_content: null, ...delta }, finish_reason: null }] });
+
+/**
+ * Même forme que le vrai flux de Gemma 4 (test/gemma-stop.txt), sans les champs que personne ne lit.
+ * Découpe volontairement au milieu des citations et des caractères accentués.
+ */
 export function sseStream(text, { size = 7, delay = 0, breakAt = Infinity } = {}) {
   const pieces = text.match(new RegExp(`[\\s\\S]{1,${size}}`, 'g')) ?? [];
+  const usage = { prompt_tokens: 0, completion_tokens: 0 };
+  const end = [
+    event({ choices: [{ index: 0, delta: { reasoning_content: null }, finish_reason: 'stop' }], usage }),
+    event({ choices: [], usage }),
+    event({ response: '', usage: { prompt_tokens: 21, completion_tokens: pieces.length } }),
+    'data: [DONE]\n\n',
+  ];
   const bytes = new TextEncoder().encode(
-    pieces.slice(0, breakAt).map((content) => `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content } }] })}\n\n`).join('') +
-      (breakAt === Infinity ? 'data: [DONE]\n\n' : ''),
+    [
+      piece({ role: 'assistant', content: '' }),
+      ...pieces.slice(0, breakAt).map((content) => piece({ content })),
+      ...(breakAt === Infinity ? end : []),
+    ].join(''),
   );
   const step = 97; // premier : ne tombe jamais sur les limites de lignes
   let at = 0;

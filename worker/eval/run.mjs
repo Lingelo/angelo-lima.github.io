@@ -87,10 +87,12 @@ async function ask({ q, lang = 'fr', history = [] }) {
     raw += decoder.decode(part, { stream: true });
   }
   const events = raw.trim().split('\n').map((l) => JSON.parse(l));
+  const text = events.map((e) => e.d ?? '').join('').trim();
   const failed = events.find((e) => e.error);
-  if (failed) throw new Error(`réponse ${failed.error}`);
+  if (failed && !text) throw new Error(`réponse ${failed.error}${rest?.cut ? ` : ${rest.cut}` : ''}`);
   return {
-    text: events.map((e) => e.d ?? '').join('').trim(),
+    text,
+    cut: failed ? `réponse coupée : ${rest?.cut || 'erreur dans le flux'}` : '',
     sources: events.filter((e) => e.s).map((e) => e.s.url),
     sent: articles.map((a) => a.slug),
     firstMs: Math.round(firstMs),
@@ -100,7 +102,7 @@ async function ask({ q, lang = 'fr', history = [] }) {
 
 /** Contrôles automatiques, volontairement grossiers : ils signalent, la lecture tranche. */
 function problems(x, r) {
-  const out = [];
+  const out = r.cut ? [r.cut] : [];
   // Avec le modèle simulé, seule la recherche est jugée. Catalogue et page À propos ne passent pas par elle.
   const searched = x.cat !== 'catalogue' && x.want !== 'aboutme' && !x.byCatalogue;
   if (x.want && searched && !r.sent.some((s) => s.includes(x.want))) out.push(`« ${x.want} » absent de la recherche`);

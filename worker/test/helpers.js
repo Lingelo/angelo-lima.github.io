@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createHandler } from '../src/handler.js';
 import { QuotaStore } from '../src/quota.js';
@@ -5,6 +6,12 @@ import { fakeAi } from '../dev/fake-model.js';
 
 export const NOW = Date.parse('2026-12-28T10:00:00Z');
 export const ORIGIN = 'https://angelo-lima.fr';
+
+/**
+ * Vrai flux de Gemma 4 sur Workers AI, relevé le 28/12/2026 : réponse terminée (`stop`) ou arrêtée par le plafond
+ * de tokens (`length`). Des morceaux de texte manquent au milieu, le reste est intact.
+ */
+export const gemma = (end) => readFileSync(new URL(`gemma-${end}.txt`, import.meta.url), 'utf8').trim().split('\n').join('\n\n') + '\n\n';
 
 /** ctx.storage d'un Durable Object SQLite, sur node:sqlite. */
 export function fakeStorage() {

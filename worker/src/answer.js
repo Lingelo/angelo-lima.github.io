@@ -5,6 +5,8 @@ export class SseReader {
   constructor() {
     this.decoder = new TextDecoder();
     this.rest = '';
+    this.ended = false; // [DONE] reçu
+    this.truncated = false; // arrêté par le plafond de tokens
   }
   /** @param {Uint8Array} [bytes] sans argument : fin du flux @returns {string} texte reçu */
   push(bytes) {
@@ -15,6 +17,7 @@ export class SseReader {
     for (const line of lines) {
       if (!line.startsWith('data:')) continue;
       const data = line.slice(5).trim();
+      if (data === '[DONE]') this.ended = true;
       if (!data || data === '[DONE]') continue;
       let e;
       try {
@@ -23,6 +26,7 @@ export class SseReader {
         continue;
       }
       if (e.error || e.errors?.length) throw new Error('model stream error');
+      if (e.choices?.[0]?.finish_reason === 'length') this.truncated = true;
       // Deux formes selon le modèle ; le raisonnement (delta.reasoning…) est ignoré.
       text += e.choices?.[0]?.delta?.content ?? (typeof e.response === 'string' ? e.response : '');
     }
@@ -150,7 +154,9 @@ export function answerStream(upstream, sources) {
           if (part.text) events.push({ d: part.text });
           if (part.text.trim()) written = true;
           if (done) {
-            events.push(written ? { done: true } : { error: 'empty' });
+            // Une réponse coupée n'est jamais annoncée comme complète.
+            if (!sse.ended || sse.truncated) events.push({ error: 'model' });
+            else events.push(written ? { done: true } : { error: 'empty' });
             send(...events);
             controller.close();
             return;

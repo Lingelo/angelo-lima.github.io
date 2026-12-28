@@ -1,4 +1,5 @@
 // Workers AI par son API REST, avec la même interface que env.AI et un arrêt net au plafond de neurones.
+import { SseReader } from '../src/answer.js';
 import { siteTokens } from '../src/prompt.js';
 
 /** @param {{ account: string, token: string, cap: number, rates: { input: number, output: number }, fetcher?: typeof fetch }} o */
@@ -8,6 +9,7 @@ export function restAi({ account, token, cap, rates, fetcher = fetch }) {
     used: 0,
     estimated: 0, // appels sans consommation annoncée
     stopped: false,
+    cut: '', // pourquoi la dernière réponse est incomplète ; vide si elle est allée au bout
     async run(model, input) {
       // Réservé au pire cas avant l'appel, corrigé ensuite si l'API annonce la consommation réelle.
       const worst = cost(siteTokens(input.messages.map((m) => m.content).join('')), input.max_completion_tokens);
@@ -17,6 +19,7 @@ export function restAi({ account, token, cap, rates, fetcher = fetch }) {
       }
       ai.used += worst;
       ai.estimated++;
+      ai.cut = '';
       const r = await fetcher(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -24,6 +27,15 @@ export function restAi({ account, token, cap, rates, fetcher = fetch }) {
         signal: AbortSignal.timeout(60_000),
       });
       if (!r.ok || !r.body) throw new Error(`API ${r.status} ${(await r.text()).slice(0, 300)}`);
+      const sse = new SseReader();
+      const watch = (bytes) => {
+        try {
+          sse.push(bytes);
+        } catch {
+          // erreur annoncée dans le flux : le Worker la voit aussi
+        }
+        ai.cut = sse.truncated ? `plafond de tokens atteint (${input.max_completion_tokens})` : sse.ended ? '' : 'flux fermé sans [DONE]';
+      };
       const decoder = new TextDecoder();
       let rest = '';
       let settled = false;
@@ -31,6 +43,7 @@ export function restAi({ account, token, cap, rates, fetcher = fetch }) {
         new TransformStream({
           transform(bytes, controller) {
             controller.enqueue(bytes);
+            watch(bytes);
             rest += decoder.decode(bytes, { stream: true });
             const lines = rest.split('\n');
             rest = lines.pop();
@@ -42,6 +55,7 @@ export function restAi({ account, token, cap, rates, fetcher = fetch }) {
               ai.estimated--;
             }
           },
+          flush: () => watch(),
         }),
       );
     },
