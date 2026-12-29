@@ -10,8 +10,11 @@ const AI = { run: (name, input) => model(JSON.stringify(input)) };
 
 export default {
   async fetch(request, env) {
-    // Témoin : même flux, relayé sans être lu. C'est la part du réseau de workerd, sans code du Worker.
-    if (new URL(request.url).pathname === '/temoin') return new Response(await model('{}'));
+    // Témoin : même flux, accumulé par workerd sans passer par le JavaScript. C'est la part du réseau.
+    if (new URL(request.url).pathname === '/temoin') {
+      await new Response(await model('{}')).arrayBuffer();
+      return new Response('{"done":true}\n');
+    }
     return handle(request, { ...env, AI });
   },
 };
