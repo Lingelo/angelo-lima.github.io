@@ -8,7 +8,7 @@ Tout tient dans le plan gratuit de Cloudflare. Aucune clé d'API, un seul secret
 ## Trajet d'une question
 
 ```
- navigateur : cherche dans l'index, envoie la question et les slugs trouvés
+ navigateur : cherche dans l'index, envoie la question, les slugs trouvés et celui de l'article affiché
      |
      v
  origine -> secret, taille, format -> rafale -> Turnstile -> catalogue + articles -> compteurs -> modèle
@@ -90,18 +90,35 @@ L'ordre compte : le Worker lit un catalogue que le site doit déjà publier.
 6. **Vérifier en ligne**, en FR et en EN. Dans les métriques du Worker, regarder le temps CPU et les erreurs
    « Exceeded CPU Limits » : voir « Limites connues ».
 
+## Déployer une mise à jour
+
+Quand une modification touche le Worker et le site, **le Worker d'abord** : fusionner publie le site tout de suite.
+
+1. Sur la branche, dans `worker/` : `npm test`, le banc avec le vrai modèle si la consigne a changé, puis `npm run deploy`.
+2. Fusionner : le site se déploie.
+
+Pour le champ `reading` (article affiché), aucun ordre ne casse le chat : le nouveau Worker accepte une requête sans ce champ,
+l'ancien l'ignore. Mais tant que l'ancien Worker est en place, le site n'y gagne rien. Exception : après un changement de
+`chunk()` (`search.mjs`), les numéros de sections diffèrent d'un côté à l'autre, il faut enchaîner les deux sans attendre.
+
 ## Banc d'essai
 
 ```bash
-npm run build                 # à la racine
-npm run eval --prefix worker  # modèle simulé : vérifie la recherche et la chaîne, pas les réponses
+npm run build                                  # à la racine
+npm run eval --prefix worker                   # modèle simulé : vérifie la recherche et la chaîne, pas les réponses
+npm run eval --prefix worker -- --cat article  # une seule catégorie ; le `--` seul est obligatoire
 ```
+
+La catégorie `article` pose ses questions depuis l'encadré de fin d'article. Les autres sont dans `eval/questions.mjs`, et une
+catégorie inconnue en affiche la liste. Le détail d'une catégorie va dans son propre fichier, sans effacer celui du dernier passage complet.
 
 Avec `CLOUDFLARE_ACCOUNT_ID` et `CLOUDFLARE_API_TOKEN` (modèle de jeton « Workers AI » du tableau de bord, droits *Read* et *Edit*) dans l'environnement, il appelle le
 vrai modèle. Il s'arrête à 5 000 neurones par lancement (`NEURON_CAP` pour changer). Le prototype en consommait environ 130 par
-question, soit autour de 3 400 pour les 26. Ce quota est partagé avec le chat en ligne : deux passages dans la journée l'épuisent presque.
+question, soit autour de 4 200 pour les 32 et de 800 pour les 6 de la catégorie `article`. Ce quota est partagé avec le chat en ligne :
+deux passages complets dans la journée l'épuisent presque.
 
-Les contrôles automatiques signalent une source manquante, un refus trop long ou un vouvoiement. La lecture tranche.
+Les contrôles automatiques signalent une source manquante, un refus trop long ou un vouvoiement et, depuis un article affiché,
+toute source autre que celle attendue. La lecture tranche.
 À relancer après tout changement de consigne, de modèle ou de recherche.
 
 ## Plafonds

@@ -20,7 +20,8 @@ Hors périmètre : mémoire entre deux visites, statistiques d'usage, recherche 
    | 1re question : charge l'index
  recherche BM25 locale
    | question, langue, historique court,
-   | slugs + numéros de sections, jeton
+   | slugs + numéros de sections, jeton,
+   | slug de l'article affiché (facultatif)
    +------------------------------------> 1 origine, taille, format
                                           2 rafale par visiteur
                                           3 jeton anti-robot ------------> Turnstile
@@ -43,7 +44,8 @@ Hors périmètre : mémoire entre deux visites, statistiques d'usage, recherche 
 | Cache des articles | mémoire du Worker | la Cache API n'est pas annoncée comme active sur workers.dev | vide à chaque nouvelle instance |
 | Jeton anti-robot | un par question | pas de session à gérer ni à protéger | un appel de vérification par question |
 | Citations | filtrées dans le flux, côté Worker | un numéro inconnu n'atteint jamais la page | un `[` attend son `]` avant d'être affiché |
-| Question posée en fin d'article | l'article affiché part en tête, avec ses 3 meilleures sections (ou aucune), puis 2 autres articles | « combien ça coûte ? » ne contient aucun mot de l'article : la recherche seule l'oublie | le Worker n'est pas prévenu que le visiteur lit cet article, seul l'ordre le suggère |
+| Question posée en fin d'article | l'article affiché part en tête, avec ses 3 meilleures sections (ou aucune), puis 2 autres articles | « combien ça coûte ? » ne contient aucun mot de l'article : la recherche seule l'oublie | moins de place pour les autres articles |
+| Article affiché annoncé au modèle | le navigateur envoie son slug (`reading`) ; la consigne le nomme juste avant la question, numéro et titre tirés du catalogue | envoyé en tête sans être annoncé, le modèle répondait « question trop vague » ou parlait d'un autre sujet | environ 350 tokens de moins pour les articles ; une question sur autre chose dépend du jugement du modèle |
 
 ## Champs dans la page
 
@@ -58,13 +60,16 @@ Hors périmètre : mémoire entre deux visites, statistiques d'usage, recherche 
 - **Une réponse à la fois** : les questions suivantes attendent leur tour, visibles dans le panneau (`src/scripts/assistant/thread.ts`).
   La file ne survit pas à un changement de page.
 - **Article favorisé** : pour la question envoyée depuis l'encadré et ses suites, jusqu'à « Nouvelle conversation » ou un changement
-  de page. Un envoi vide ouvre seulement le panneau, sans favoriser l'article.
+  de page. Un envoi vide ouvre seulement le panneau, sans favoriser l'article. `reading` suit la même règle.
+- **`reading` ignoré sans erreur** : absent, mal formé, hors du catalogue de la langue, ou article dont le texte n'a pas pu être lu
+  (le modèle dirait à tort n'y avoir rien trouvé). La question reçoit alors la même réponse qu'avant ce champ.
 - **Bouton flottant** : masqué tant que le champ est à l'écran.
 - **Sans JavaScript** : ni champ ni bouton ; l'accueil retrouve ses deux liens.
 
 ## Invariants
 
 1. Aucun texte venu du client n'est présenté au modèle comme un article : `<` et `>` y sont remplacés, les retours à la ligne aussi.
+   L'article affiché n'est désigné que par son slug : son titre et son numéro viennent du catalogue.
 2. Le compteur est incrémenté avant l'appel au modèle, dans un bloc sans `await`. Il n'est jamais rendu en cas d'échec.
 3. Un secret Turnstile absent, ou une clé de test en production, refuse toutes les requêtes.
 4. Le coût estimé de 60 questions au pire cas reste sous 10 000 neurones : entrée et sortie sont bornées, un test le vérifie.
