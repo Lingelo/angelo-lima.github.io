@@ -17,6 +17,7 @@ import { articleBody, chunk } from '../../src/lib/assistant/search.mjs';
 import { AnswerFilter, SseReader } from '../src/answer.js';
 import { parseInput } from '../src/input.js';
 import { buildMessages, modelInput, numberSources } from '../src/prompt.js';
+import { visitorId } from '../src/visitor.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DIST = `${ROOT}.astro/essai`;
@@ -43,10 +44,11 @@ const question = (i) =>
     articles: Array.from({ length: 6 }, (_, n) => ({ slug: posts[(i * 6 + n) % posts.length].slug, parts: [1, 5, 9] })),
   });
 
-function steps() {
+async function steps() {
   const catalogue = readFileSync(`${DIST}/assets/assistant/catalogue-fr.json`, 'utf8');
   const md = new Map(posts.map(({ slug }) => [slug, readFileSync(`${DIST}/fr/${slug}.md`, 'utf8')]));
   const bytes = stream.map((s) => new TextEncoder().encode(s));
+  const visitor = new Request('https://worker.test/', { headers: { 'CF-Connecting-IP': '203.0.113.7' } });
   const times = {};
   for (let i = 0; i < 200; i++) {
     const raw = question(i);
@@ -57,6 +59,8 @@ function steps() {
       return value;
     };
     const input = step('requête', parseInput(raw));
+    // La première fois, Node charge son module de chiffrement : workerd n'a pas ce coût.
+    step('empreinte du visiteur', await visitorId({ TURNSTILE_SECRET: 'mesure' }, visitor, 0));
     const list = step('catalogue', JSON.parse(catalogue).posts);
     const articles = step('lecture des articles', input.articles.map(({ slug, parts }) => {
       const n = list.findIndex((p) => p.slug === slug);
@@ -156,7 +160,7 @@ async function instance(script, path) {
 }
 
 console.log(`${cpus()[0].model}, ${stream.length - 1} tokens, un toutes les ${gap} ms`);
-steps();
+await steps();
 await new Promise((r) => stub.listen(4599, '127.0.0.1', r));
 try {
   const here = await bundle(ROOT);
