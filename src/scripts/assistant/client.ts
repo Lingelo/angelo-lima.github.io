@@ -50,9 +50,12 @@ export async function findArticles(url: string, question: string, previous: stri
   return retrieve(await loadIndex(url), question, previous);
 }
 
-/** Les 3 meilleures sections d'un article donné, même si d'autres articles répondent mieux. */
 export async function findSections(url: string, slug: string, question: string, previous: string): Promise<number[]> {
-  const search = await loadIndex(url);
+  return bestSections(await loadIndex(url), slug, question, previous);
+}
+
+/** Les 3 meilleures sections d'un article donné, même si d'autres articles répondent mieux. */
+export function bestSections(search: ReturnType<typeof createSearch>, slug: string, question: string, previous: string): number[] {
   const inside = (q: string) => search(q, { k: Infinity }).filter((p) => p.doc.slug === slug).map((p) => p.part);
   return [...new Set([...inside(question), ...(previous ? inside(`${previous} ${question}`) : [])])].slice(0, 3);
 }
@@ -65,6 +68,18 @@ export async function findSections(url: string, slug: string, question: string, 
 export function articlesToSend(found: Found = [], slug = '', parts: number[] = []): { slug: string; parts: number[] }[] {
   const list = found.map((f) => ({ slug: f.doc.slug, parts: f.parts }));
   return slug ? [{ slug, parts }, ...list.filter((a) => a.slug !== slug).slice(0, 2)] : list.slice(0, 8);
+}
+
+export interface ArticleFields {
+  articles: { slug: string; parts: number[] }[];
+  /** Slug de l'article affiché. Un ancien Worker l'ignore. */
+  reading?: string;
+}
+
+/** Ce que la requête dit des articles. Partagé avec le banc d'essai (worker/eval), pour qu'il suive le vrai chemin. */
+export function articleFields(found: Found | undefined, slug: string, parts: number[]): ArticleFields {
+  const articles = articlesToSend(found, slug, parts);
+  return slug ? { articles, reading: slug } : { articles };
 }
 
 /** Articles à montrer en secours. « Qui est Angelo ? » mène à la page À propos. */
@@ -94,7 +109,7 @@ const codeOf = (code: unknown): Failure =>
 
 export async function askWorker(
   url: string,
-  body: { question: string; lang: Lang; history: { role: string; text: string }[]; articles: { slug: string; parts: number[] }[]; token: string },
+  body: { question: string; lang: Lang; history: { role: string; text: string }[]; token: string } & ArticleFields,
   signal: AbortSignal,
   onEvent: (text: string, sources: Source[]) => void,
 ): Promise<{ text: string; sources: Source[] }> {

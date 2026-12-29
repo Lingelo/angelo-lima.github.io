@@ -47,6 +47,41 @@ test('texte injecté par le client : aucun champ inconnu n’atteint le modèle'
   assert.ok(calls.model[0].messages[1].content.includes('‹article id="1"›INJECTÉ-1'));
 });
 
+const shown = (calls) => calls.model.at(-1).messages[1].content.match(/^ARTICLE AFFICHÉ\n(.*)$/m)?.[1];
+
+test('article affiché : numéro et titre viennent du catalogue de la langue', async () => {
+  for (const lang of ['fr', 'en']) {
+    const { ask, calls } = setup();
+    const r = await ask({ lang, reading: 'modèles-ouverts', title: 'INJECTÉ', articles: [{ slug: 'modèles-ouverts', parts: [], title: 'INJECTÉ' }] });
+    assert.equal(r.status, 200);
+    await r.text();
+    assert.match(shown(calls), /\[2\] [«“] ?Modèles ouverts/);
+    assert.ok(!JSON.stringify(calls.model).includes('INJECTÉ'));
+  }
+});
+
+test('article affiché absent, inconnu ou mal formé : ignoré, la question reçoit sa réponse', async () => {
+  const bad = [undefined, null, '', 42, {}, ['article-recent'], { slug: 'article-recent', title: 'INJECTÉ' }, 'inconnu', '../aboutme', 'x'.repeat(300), 'article-recent\nINJECTÉ'];
+  for (const reading of bad) {
+    const { ask, calls } = setup();
+    // Aussi dans `articles`, comme le ferait le navigateur : seul le catalogue doit l'écarter.
+    const r = await ask({ reading, articles: [{ slug: 'article-recent', parts: [0] }, { slug: reading, parts: [] }] });
+    assert.equal(r.status, 200, JSON.stringify(reading));
+    assert.deepEqual((await events(r)).at(-1), { done: true });
+    assert.equal(shown(calls), undefined, JSON.stringify(reading));
+    assert.ok(!JSON.stringify(calls.model).includes('INJECTÉ'));
+    assert.ok(calls.urls.every((u) => !/inconnu|aboutme|xxx/.test(u)));
+  }
+});
+
+test('article affiché illisible : pas annoncé, le modèle dirait à tort n’y avoir rien trouvé', async () => {
+  const { ask, calls } = setup({ site: { missing: 'article-recent' } });
+  const r = await ask({ reading: 'article-recent', articles: [{ slug: 'article-recent', parts: [] }, { slug: 'article-ancien', parts: [] }] });
+  assert.equal(r.status, 200);
+  assert.ok(calls.model[0].messages[1].content.includes('Texte officiel de article-ancien'));
+  assert.equal(shown(calls), undefined);
+});
+
 test('historique : 6 derniers messages, tronqués', async () => {
   const { ask, calls } = setup();
   await (await ask({ history: Array.from({ length: 9 }, (_, i) => ({ role: i % 2 ? 'bot' : 'user', text: `m${i} ${'a'.repeat(1500)}` })) })).text();

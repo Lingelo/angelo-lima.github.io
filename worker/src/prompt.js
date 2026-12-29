@@ -58,17 +58,29 @@ export const inert = (text) => text.replace(/</g, '‹').replace(/>/g, '›').re
 
 const attribute = (text) => text.replace(/["<>\n]/g, ' ');
 
+/** Sans ce rappel, « combien ça coûte ? » posé depuis un article passait pour une question trop vague. */
+function readingNote({ id, title }, lang) {
+  const name = attribute(title);
+  return `ARTICLE AFFICHÉ\n${
+    lang === 'en'
+      ? `The visitor is asking from the article [${id}] “${name}”, which they are reading right now. “it”, “this”, “the article”, or a question that names no subject, refer to this article, unless the question names something else (a person, another article, another topic): then answer as usual. Answer about this article first and cite it; do not bring in other products or topics the question does not name. If the information is not in it, say that you did not find it in this article, instead of talking about something else. All the rules above still apply.`
+      : `Le visiteur pose sa question depuis l'article [${id}] « ${name} », qu'il est en train de lire. « ça », « il », « l'article », ou une question qui ne nomme aucun sujet, désignent cet article, sauf si la question nomme autre chose (une personne, un autre article, un autre sujet) : réponds alors comme d'habitude. Réponds d'abord sur cet article et cite-le ; n'ajoute pas d'autres produits ou sujets que la question ne nomme pas. Si l'information n'y est pas, dis que tu ne l'as pas trouvée dans cet article, au lieu de parler d'autre chose. Toutes les règles ci-dessus restent valables.`
+  }\n\n`;
+}
+
 /**
  * @param {object} o
  * @param {{ id: number, date: string, title: string, body: string, parts: number[] }[]} o.articles du plus au moins pertinent
+ * @param {{ id: number, title: string }} [o.reading] article que le visiteur est en train de lire, tiré du catalogue
  * @returns {{ role: string, content: string }[]}
  */
-export function buildMessages({ posts, articles, question, history, lang, today }) {
+export function buildMessages({ posts, articles, reading, question, history, lang, today }) {
   const system = systemPrompt(posts, lang, today);
   const asked = [
     history.length
       ? `HISTORIQUE\n${history.map((m) => `${m.role === 'user' ? 'Visiteur' : 'Assistant'} : ${inert(m.text.replace(/\s*\[\d+\]/g, ''))}`).join('\n')}\n\n`
       : '',
+    reading ? readingNote(reading, lang) : '',
     `QUESTION DU VISITEUR\n${inert(question)}\n\n`,
     `(${lang === 'en' ? 'Answer in English unless the question is in another language.' : 'Réponds en français, sauf si la question est dans une autre langue.'})`,
   ].join('');

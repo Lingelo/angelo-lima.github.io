@@ -52,18 +52,20 @@ export function parseInput(raw) {
     .slice(-LIMITS.history)
     .map((m) => ({ role: m.role, text: m.text.slice(0, m.role === 'user' ? LIMITS.historyUser : LIMITS.historyBot) }));
 
+  const isSlug = (s) => typeof s === 'string' && s !== '' && s.length <= LIMITS.slug;
   const seen = new Set();
   const articles = [];
   for (const a of Array.isArray(b.articles) ? b.articles : []) {
     if (articles.length >= LIMITS.articles) break;
-    if (!a || typeof a.slug !== 'string' || !a.slug || a.slug.length > LIMITS.slug || seen.has(a.slug)) continue;
+    if (!isSlug(a?.slug) || seen.has(a.slug)) continue;
     seen.add(a.slug);
     const parts = (Array.isArray(a.parts) ? a.parts : []).filter((n) => Number.isInteger(n) && n >= 0 && n < 1000);
     articles.push({ slug: a.slug, parts: [...new Set(parts)].slice(0, LIMITS.parts) });
   }
 
+  const reading = isSlug(b.reading) ? b.reading : ''; // article affiché : facultatif, jamais une raison de refuser
   const token = typeof b.token === 'string' && b.token.length <= LIMITS.token ? b.token : '';
-  return { question, lang: b.lang, history, articles, token };
+  return { question, lang: b.lang, history, articles, reading, token };
 }
 
 /** Entier positif ou nul lu dans la configuration, sinon la valeur par défaut. */
