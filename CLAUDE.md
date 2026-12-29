@@ -166,7 +166,8 @@ A chat that answers visitors from the published articles only, with links to its
 
 - **Site side**: `src/components/Assistant.astro` (the floating button and the launcher), `src/components/AskField.astro` (the question field in the home hero and at the end of each article; its styles are inline so that an empty key leaves no trace), `src/scripts/assistant/` (panel, loaded on first use), `src/styles/assistant.css`, `src/lib/assistant/` (search, about text). `src/pages/assets/assistant/[file].json.ts` emits the BM25 index (`search-<lang>.json`, read by the browser) and the catalogue (`catalogue-<lang>.json`, read by the Worker). A new article needs no Worker redeploy.
 - **Worker side**: `worker/`, its own `package.json`, excluded from `astro check`. It fetches the article text itself from `/<lang>/<slug>.md`: never let the client send text that the model would see as an article.
-- **`src/lib/assistant/search.mjs` is shared** by the build, the browser and the Worker. Changing `chunk()` changes section numbers on both sides: deploy the site and the Worker together.
+- **`src/lib/assistant/search.mjs` is shared** by the build, the browser and the Worker. Changing `chunk()` changes section numbers on both sides: deploy the site and the Worker together. Any other change that touches both: Worker first, then merge (`worker/README.md`).
+- **Displayed article**: a question asked from the end-of-article box (and its follow-ups) carries that article's slug (`reading`). The Worker names it to the model just before the question, with the number and title taken from the catalogue, never from the browser.
 - **Never name Angelo's employers or clients** in code, tests, commits or docs, and never feed `/aboutme/` or the CV to the model. It only gets `src/lib/assistant/about.mjs`.
 - FR interface text uses "tu".
 - Layers: button 40 and panel 45 sit below `.site-nav` (50), which contains the search overlay.
@@ -177,7 +178,7 @@ npm run build:essai            # site with the Turnstile test key → .astro/ess
 npm run preview:essai          # serve it on :4321
 npm run dev --prefix worker    # local Worker on :8787, simulated model
 npm test --prefix worker       # Worker tests, no network
-npm run eval --prefix worker   # 26-question bench on dist/, simulated model by default
+npm run eval --prefix worker   # 34-question bench on dist/, simulated model by default (-- --cat <category> for one category)
 ```
 
 ## Service Worker (PWA)

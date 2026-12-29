@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "wrangler dev --local --config wrangler.dev.jsonc",
     "test":"node --test \"test/*.test.js\"",
-    "eval": "node eval/run.mjs",
+    "eval": "node --experimental-strip-types eval/run.mjs",
     "check": "wrangler deploy --dry-run",
     "deploy": "wrangler deploy"
   },

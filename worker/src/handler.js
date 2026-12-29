@@ -27,14 +27,17 @@ export function createHandler({ fetcher = (...args) => fetch(...args), now = Dat
         wanted.map(async ({ slug, parts }) => {
           const i = rank.get(slug);
           const body = await site.article(env.SITE_ORIGIN, input.lang, slug);
-          return body && { id: i + 1, title: posts[i].title, date: posts[i].date, body, parts };
+          return body && { slug, id: i + 1, title: posts[i].title, date: posts[i].date, body, parts };
         }),
       )
     ).filter(Boolean);
     if (wanted.length && !articles.length) throw new Refusal(503, 'unavailable');
 
+    // Cherché parmi les textes lus : sans le sien, le modèle dirait à tort n'avoir rien trouvé dans l'article affiché.
+    const reading = articles.find((a) => a.slug === input.reading);
+
     const today = new Date(now()).toISOString().slice(0, 10);
-    const messages = buildMessages({ posts, articles, question: input.question, history: input.history, lang: input.lang, today });
+    const messages = buildMessages({ posts, articles, reading, question: input.question, history: input.history, lang: input.lang, today });
 
     // On compte avant d'appeler le modèle, et on ne rend jamais une question : un échec ne doit pas ouvrir une boucle gratuite.
     const quota = await env.QUOTA.get(env.QUOTA.idFromName('site')).take(visitor, {

@@ -46,7 +46,7 @@ export function setup({ env = {}, site = {}, verify = {}, burst = true, ai } = {
     if (site.down) return new Response('non', { status: 500 });
     if (url.endsWith('/catalogue-fr.json') || url.endsWith('/catalogue-en.json')) return Response.json({ posts: site.posts ?? POSTS });
     const slug = decodeURIComponent(url.split('/').at(-1).replace(/\.md$/, ''));
-    return (site.posts ?? POSTS).some((p) => p.slug === slug) && !site.articlesDown ? new Response(article(slug)) : new Response('404', { status: 404 });
+    return (site.posts ?? POSTS).some((p) => p.slug === slug) && !site.articlesDown && site.missing !== slug ? new Response(article(slug)) : new Response('404', { status: 404 });
   };
   const fullEnv = {
     SITE_ORIGIN: ORIGIN,

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ABOUT } from '../../lib/assistant/about.mjs';
 import { buildIndex } from '../../lib/assistant/search.mjs';
-import { articlesToSend, askWorker, fallbackAnswer, fallbackSources, findArticles, safeUrl } from './client.ts';
+import { articleFields, articlesToSend, askWorker, fallbackAnswer, fallbackSources, findArticles, safeUrl } from './client.ts';
 import { TEXTS } from './texts.ts';
 
 const WORKER = 'https://worker.test/';
@@ -167,6 +167,12 @@ test('article affiché : toujours en tête, même absent des résultats ou sans 
   assert.deepEqual(slugs(present), ['orca', 'prix', 'facture'], 'une seule fois');
 
   assert.deepEqual(articlesToSend(undefined, 'orca', []), [{ slug: 'orca', parts: [] }]);
+});
+
+test('article affiché : désigné au Worker, seulement s’il y en a un', () => {
+  assert.deepEqual(articleFields(found('prix'), 'orca', [2]), { articles: [{ slug: 'orca', parts: [2] }, { slug: 'prix', parts: [0] }], reading: 'orca' });
+  assert.deepEqual(articleFields(undefined, 'orca', []), { articles: [{ slug: 'orca', parts: [] }], reading: 'orca' });
+  assert.deepEqual(articleFields(found('prix'), '', []), { articles: [{ slug: 'prix', parts: [0] }] });
 });
 
 test('sans article affiché : les résultats de la recherche, 8 au plus', () => {

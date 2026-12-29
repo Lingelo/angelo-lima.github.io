@@ -1,7 +1,7 @@
 // Panneau de l'assistant. Chargé à la première action : bouton flottant (src/components/Assistant.astro)
 // ou champ de la page (src/components/AskField.astro).
 import css from '../../styles/assistant.css?inline';
-import { articlesToSend, askWorker, AssistantError, fallbackAnswer, findArticles, findSections, type Lang, type Message, type Source } from './client';
+import { articleFields, askWorker, AssistantError, fallbackAnswer, findArticles, findSections, type Lang, type Message, type Source } from './client';
 import { el, renderSources, renderText } from './render';
 import { TEXTS } from './texts';
 import { Thread, type Question } from './thread';
@@ -228,8 +228,7 @@ export function createPanel({ button, url, siteKey, indexUrl }: Options) {
           throw new AssistantError('bot');
         }),
       ]);
-      const articles = articlesToSend(found, article, parts);
-      const result = await askWorker(url, { question, lang, history, articles, token }, mine.signal, (text, sources) => {
+      const result = await askWorker(url, { question, lang, history, ...articleFields(found, article, parts), token }, mine.signal, (text, sources) => {
         if (mine.signal.aborted || !text) return;
         partial = text;
         partialSources = sources;

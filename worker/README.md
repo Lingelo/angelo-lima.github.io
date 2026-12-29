@@ -8,7 +8,7 @@ Tout tient dans le plan gratuit de Cloudflare. Aucune clé d'API, un seul secret
 ## Trajet d'une question
 
 ```
- navigateur : cherche dans l'index, envoie la question et les slugs trouvés
+ navigateur : cherche dans l'index, envoie la question, les slugs trouvés et celui de l'article affiché
      |
      v
  origine -> secret, taille, format -> rafale -> Turnstile -> catalogue + articles -> compteurs -> modèle
@@ -90,19 +90,39 @@ L'ordre compte : le Worker lit un catalogue que le site doit déjà publier.
 6. **Vérifier en ligne**, en FR et en EN. Dans les métriques du Worker, regarder le temps CPU et les erreurs
    « Exceeded CPU Limits » : voir « Limites connues ».
 
+## Déployer une mise à jour
+
+Quand une modification touche le Worker et le site, **le Worker d'abord** : fusionner publie le site tout de suite.
+
+1. Sur la branche, dans `worker/` : `npm test`, le banc avec le vrai modèle si la consigne a changé, puis `npm run deploy`.
+2. Fusionner : le site se déploie.
+
+Pour le champ `reading` (article affiché), aucun ordre ne casse le chat : le nouveau Worker accepte une requête sans ce champ,
+l'ancien l'ignore. Mais tant que l'ancien Worker est en place, le site n'y gagne rien. Exception : après un changement de
+`chunk()` (`search.mjs`), les numéros de sections diffèrent d'un côté à l'autre, il faut enchaîner les deux sans attendre.
+
 ## Banc d'essai
 
 ```bash
-npm run build                 # à la racine
-npm run eval --prefix worker  # modèle simulé : vérifie la recherche et la chaîne, pas les réponses
+npm run build                                  # à la racine
+npm run eval --prefix worker                   # modèle simulé : vérifie la recherche et la chaîne, pas les réponses
+npm run eval --prefix worker -- --cat article  # une seule catégorie ; le `--` seul est obligatoire
 ```
+
+La catégorie `article` pose ses questions depuis l'encadré de fin d'article. Les autres sont dans `eval/questions.mjs`, et une
+catégorie inconnue en affiche la liste. Le détail d'une catégorie va dans son propre fichier, sans effacer celui du dernier passage complet.
 
 Avec `CLOUDFLARE_ACCOUNT_ID` et `CLOUDFLARE_API_TOKEN` (modèle de jeton « Workers AI » du tableau de bord, droits *Read* et *Edit*) dans l'environnement, il appelle le
 vrai modèle. Il s'arrête à 5 000 neurones par lancement (`NEURON_CAP` pour changer). Le prototype en consommait environ 130 par
-question, soit autour de 3 400 pour les 26. Ce quota est partagé avec le chat en ligne : deux passages dans la journée l'épuisent presque.
+question, soit autour de 4 400 pour les 34 et de 1 000 pour les 8 de la catégorie `article`. Ce quota est partagé avec le chat en ligne :
+deux passages complets en 24 heures l'épuisent presque.
 
-Les contrôles automatiques signalent une source manquante, un refus trop long ou un vouvoiement. La lecture tranche.
+Les contrôles automatiques signalent une source manquante, un refus trop long ou un vouvoiement et, depuis un article affiché,
+toute source autre que celle attendue. Ils signalent aussi le refus sur les employeurs quand il n'est pas attendu, ou son
+absence quand il l'est. La lecture tranche.
 À relancer après tout changement de consigne, de modèle ou de recherche.
+
+Constaté le 29/12/2026 avec le vrai modèle : « Qui est Angelo ? » donnait une présentation sans article affiché, mais le refus sur les employeurs depuis un article (3 fois sur 3 chacun), d'où la phrase qui en parle dans `readingNote` (`src/prompt.js`).
 
 ## Plafonds
 
@@ -114,8 +134,11 @@ Les contrôles automatiques signalent une source manquante, un refus trop long o
 | Entrée et sortie du modèle | 16 700 et 500 tokens | `src/prompt.js` |
 | Question, historique, articles, corps | 400 caractères, 6 messages, 8 articles, 24 Ko | `src/input.js` |
 
-Les compteurs repartent à minuit UTC, comme le quota de Workers AI. Une question est comptée avant l'appel au modèle et
-n'est jamais rendue, même si le modèle échoue.
+Les compteurs repartent à minuit UTC. Une question est comptée avant l'appel au modèle et n'est jamais rendue, même si le
+modèle échoue.
+
+Le quota gratuit de Workers AI, lui, semble se libérer sur 24 heures glissantes (constaté les 28 et 29/12/2026), pas à
+minuit UTC comme le dit la documentation de Cloudflare.
 
 Après un changement dans `wrangler.jsonc` : `npm run deploy`.
 
@@ -128,8 +151,8 @@ Le Worker n'a pas le découpage en tokens du modèle, il le déduit de la longue
 (le plus bas mesuré sur le banc), 2 octets par token pour le texte du visiteur. Des caractères rares peuvent coûter
 davantage. Un visiteur qui les choisit exprès peut donc faire tomber le quota gratuit avant la 60e question.
 
-Dans ce cas, Workers AI refuse l'appel et le chat bascule sur la recherche jusqu'à minuit UTC. Sur le plan Free, rien
-n'est facturé. Sur un plan payant, le dépassement le serait.
+Dans ce cas, Workers AI refuse l'appel et le chat bascule sur la recherche, le temps que des neurones se libèrent (voir
+« Plafonds »). Sur le plan Free, rien n'est facturé. Sur un plan payant, le dépassement le serait.
 
 ## Couper le chat
 
