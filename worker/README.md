@@ -114,12 +114,15 @@ catégorie inconnue en affiche la liste. Le détail d'une catégorie va dans son
 
 Avec `CLOUDFLARE_ACCOUNT_ID` et `CLOUDFLARE_API_TOKEN` (modèle de jeton « Workers AI » du tableau de bord, droits *Read* et *Edit*) dans l'environnement, il appelle le
 vrai modèle. Il s'arrête à 5 000 neurones par lancement (`NEURON_CAP` pour changer). Le prototype en consommait environ 130 par
-question, soit autour de 4 200 pour les 32 et de 800 pour les 6 de la catégorie `article`. Ce quota est partagé avec le chat en ligne :
-deux passages complets dans la journée l'épuisent presque.
+question, soit autour de 4 400 pour les 34 et de 1 000 pour les 8 de la catégorie `article`. Ce quota est partagé avec le chat en ligne :
+deux passages complets en 24 heures l'épuisent presque.
 
 Les contrôles automatiques signalent une source manquante, un refus trop long ou un vouvoiement et, depuis un article affiché,
-toute source autre que celle attendue. La lecture tranche.
+toute source autre que celle attendue. Ils signalent aussi le refus sur les employeurs quand il n'est pas attendu, ou son
+absence quand il l'est. La lecture tranche.
 À relancer après tout changement de consigne, de modèle ou de recherche.
+
+Constaté le 29/12/2026 avec le vrai modèle : « Qui est Angelo ? » donnait une présentation sans article affiché, mais le refus sur les employeurs depuis un article (3 fois sur 3 chacun), d'où la phrase qui en parle dans `readingNote` (`src/prompt.js`).
 
 ## Plafonds
 
@@ -131,8 +134,11 @@ toute source autre que celle attendue. La lecture tranche.
 | Entrée et sortie du modèle | 16 700 et 500 tokens | `src/prompt.js` |
 | Question, historique, articles, corps | 400 caractères, 6 messages, 8 articles, 24 Ko | `src/input.js` |
 
-Les compteurs repartent à minuit UTC, comme le quota de Workers AI. Une question est comptée avant l'appel au modèle et
-n'est jamais rendue, même si le modèle échoue.
+Les compteurs repartent à minuit UTC. Une question est comptée avant l'appel au modèle et n'est jamais rendue, même si le
+modèle échoue.
+
+Le quota gratuit de Workers AI, lui, semble se libérer sur 24 heures glissantes (constaté les 28 et 29/12/2026), pas à
+minuit UTC comme le dit la documentation de Cloudflare.
 
 Après un changement dans `wrangler.jsonc` : `npm run deploy`.
 
@@ -145,8 +151,8 @@ Le Worker n'a pas le découpage en tokens du modèle, il le déduit de la longue
 (le plus bas mesuré sur le banc), 2 octets par token pour le texte du visiteur. Des caractères rares peuvent coûter
 davantage. Un visiteur qui les choisit exprès peut donc faire tomber le quota gratuit avant la 60e question.
 
-Dans ce cas, Workers AI refuse l'appel et le chat bascule sur la recherche jusqu'à minuit UTC. Sur le plan Free, rien
-n'est facturé. Sur un plan payant, le dépassement le serait.
+Dans ce cas, Workers AI refuse l'appel et le chat bascule sur la recherche, le temps que des neurones se libèrent (voir
+« Plafonds »). Sur le plan Free, rien n'est facturé. Sur un plan payant, le dépassement le serait.
 
 ## Couper le chat
 

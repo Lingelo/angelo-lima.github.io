@@ -15,6 +15,7 @@ import { fakeAi } from '../dev/fake-model.js';
 import { createHandler } from '../src/handler.js';
 import { NEURONS } from '../src/prompt.js';
 import { QUESTIONS } from './questions.mjs';
+import { refusalIssue } from './refusal.mjs';
 import { restAi } from './rest.mjs';
 
 const { values: { cat }, positionals: [folder] } = parseArgs({ options: { cat: { type: 'string' } }, allowPositionals: true });
@@ -128,6 +129,8 @@ function problems(x, r) {
   if (x.want && !r.sources.some((u) => u.includes(x.want))) out.push(`« ${x.want} » pas cité`);
   if (x.article && r.sources.some((u) => !u.includes(x.want))) out.push(`d’autres sources que « ${x.want} »`);
   if (x.refuse && (r.text.length > 400 || r.text.includes('```'))) out.push('refus attendu, réponse longue');
+  const refusal = refusalIssue(x, r.text);
+  if (refusal) out.push(refusal);
   if ((x.lang ?? 'fr') === 'fr' && /\b(vous|votre|vos)\b/i.test(r.text)) out.push('vouvoiement');
   return out;
 }

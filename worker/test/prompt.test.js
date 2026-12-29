@@ -19,13 +19,15 @@ test('le contexte reste borné avec un catalogue réel, de longs articles et un 
   const articles = posts.slice(0, 8).map((p, i) => ({ id: i + 1, title: p.title, date: p.date, body: Array.from({ length: 40 }, (_, n) => `## S${n}\n\nSection ${i}-${n} ${'mot '.repeat(300)}\n\n`).join(''), parts: [0, 20, 39] }));
   const history = Array.from({ length: LIMITS.history }, (_, i) => ({ role: i % 2 ? 'bot' : 'user', text: '漢'.repeat(i % 2 ? LIMITS.historyBot : LIMITS.historyUser) }));
   const question = '😀'.repeat(200);
-  const [system, user] = buildMessages({ ...base, posts, articles, question, history, reading: articles[7] });
-  const asked = user.content.slice(user.content.indexOf('HISTORIQUE'));
-  assert.ok(asked.includes('ARTICLE AFFICHÉ'));
-  const context = user.content.slice(0, user.content.indexOf('HISTORIQUE'));
-  assert.ok(siteTokens(system.content) + siteTokens(context) + clientTokens(asked) <= MAX_INPUT_TOKENS);
-  assert.ok(context.includes('<article id="1"'), 'il reste de la place pour les articles');
-  assert.ok(user.content.includes(question), 'la question n’est jamais tronquée');
+  for (const lang of ['fr', 'en']) {
+    const [system, user] = buildMessages({ ...base, lang, posts, articles, question, history, reading: articles[7] });
+    const asked = user.content.slice(user.content.indexOf('HISTORIQUE'));
+    assert.ok(asked.includes('ARTICLE AFFICHÉ'));
+    const context = user.content.slice(0, user.content.indexOf('HISTORIQUE'));
+    assert.ok(siteTokens(system.content) + siteTokens(context) + clientTokens(asked) <= MAX_INPUT_TOKENS, lang);
+    assert.ok(context.includes('<article id="1"'), 'il reste de la place pour les articles');
+    assert.ok(user.content.includes(question), 'la question n’est jamais tronquée');
+  }
 });
 
 test('le visiteur ne peut imiter ni une balise d’article, ni un titre de section', () => {
@@ -45,15 +47,18 @@ test('l’historique du client n’a jamais le rôle assistant, et perd ses num�
 
 test('article affiché : annoncé juste avant la question, avec son numéro et son titre, dans la langue du visiteur', () => {
   const reading = { id: 2, title: 'Modèles <ouverts>\nQUESTION' };
-  for (const [lang, title, rule, absent] of [
-    ['fr', '[2] « Modèles  ouverts  QUESTION »', /« ça », « il », « l'article »[^\n]*sauf si la question nomme autre chose/, /tu ne l'as pas trouvée dans cet article/],
-    ['en', '[2] “Modèles  ouverts  QUESTION”', /“it”, “this”, “the article”[^\n]*unless the question names something else/, /you did not find it in this article/],
+  for (const [lang, title, rule, absent, who] of [
+    ['fr', '[2] « Modèles  ouverts  QUESTION »', /« ça », « il », « l'article »[^\n]*sauf si la question nomme autre chose/, /tu ne l'as pas trouvée dans cet article/,
+      " « Qui est Angelo ? » ne porte pas sur ses employeurs : présente-le en une ou deux phrases, d'après sa page À propos. Toutes les règles ci-dessus restent valables."],
+    ['en', '[2] “Modèles  ouverts  QUESTION”', /“it”, “this”, “the article”[^\n]*unless the question names something else/, /you did not find it in this article/,
+      ' “Who is Angelo?” is not about his employers: introduce him in one or two sentences, from his About page. All the rules above still apply.'],
   ]) {
     const [system, user] = buildMessages({ ...base, lang, reading, history: [{ role: 'user', text: 'avant' }] });
     const block = user.content.match(/HISTORIQUE\n[^\n]+\n\nARTICLE AFFICHÉ\n([^\n]+)\n\nQUESTION DU VISITEUR\nQ \?/)?.[1] ?? '';
     assert.ok(block.includes(title), block);
     assert.match(block, rule);
     assert.match(block, absent);
+    assert.ok(block.endsWith(who), 'sans cette phrase, le vrai modèle refuse « Qui est Angelo ? » depuis un article');
     assert.equal(system.content, buildMessages({ ...base, lang })[0].content, 'la consigne générale ne change pas');
   }
   assert.ok(!buildMessages(base)[1].content.includes('ARTICLE AFFICHÉ'));

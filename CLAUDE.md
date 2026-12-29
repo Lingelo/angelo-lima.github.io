@@ -178,7 +178,7 @@ npm run build:essai            # site with the Turnstile test key → .astro/ess
 npm run preview:essai          # serve it on :4321
 npm run dev --prefix worker    # local Worker on :8787, simulated model
 npm test --prefix worker       # Worker tests, no network
-npm run eval --prefix worker   # 32-question bench on dist/, simulated model by default (-- --cat <category> for one category)
+npm run eval --prefix worker   # 34-question bench on dist/, simulated model by default (-- --cat <category> for one category)
 ```
 
 ## Service Worker (PWA)

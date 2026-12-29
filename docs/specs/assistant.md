@@ -45,7 +45,7 @@ Hors périmètre : mémoire entre deux visites, statistiques d'usage, recherche 
 | Jeton anti-robot | un par question | pas de session à gérer ni à protéger | un appel de vérification par question |
 | Citations | filtrées dans le flux, côté Worker | un numéro inconnu n'atteint jamais la page | un `[` attend son `]` avant d'être affiché |
 | Question posée en fin d'article | l'article affiché part en tête, avec ses 3 meilleures sections (ou aucune), puis 2 autres articles | « combien ça coûte ? » ne contient aucun mot de l'article : la recherche seule l'oublie | moins de place pour les autres articles |
-| Article affiché annoncé au modèle | le navigateur envoie son slug (`reading`) ; la consigne le nomme juste avant la question, numéro et titre tirés du catalogue | envoyé en tête sans être annoncé, le modèle répondait « question trop vague » ou parlait d'un autre sujet | environ 350 tokens de moins pour les articles ; une question sur autre chose dépend du jugement du modèle |
+| Article affiché annoncé au modèle | le navigateur envoie son slug (`reading`) ; la consigne le nomme juste avant la question, numéro et titre tirés du catalogue | envoyé en tête sans être annoncé, le modèle répondait « question trop vague » ou parlait d'un autre sujet | environ 400 tokens de moins pour les articles ; une question sur autre chose dépend du jugement du modèle |
 
 ## Champs dans la page
 
