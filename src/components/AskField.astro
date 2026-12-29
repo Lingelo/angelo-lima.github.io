@@ -3,7 +3,9 @@
 // Un formulaire en HTML, sans script à lui : le lanceur (Assistant.astro) l'écoute et ouvre le panneau.
 // À ne rendre que si la clé de site est là. Les styles sont ici, en ligne, pour la même raison.
 // - Pas de `name` sur le champ : envoyée avant le chargement du lanceur, la question finirait dans l'adresse.
-// - L'invite tient sur une ligne dès 320 px : une seule hauteur de champ, texte centré avec l'icône et le bouton.
+// - L'invite tient sur une ligne dès 320 px : vide, le champ fait une ligne, texte centré avec l'icône et le bouton.
+// - `field-sizing` : le champ grandit avec la question jusqu'à trois lignes, puis défile. Navigateur sans `field-sizing` :
+//   `rows="1"` garde une ligne, qui défile.
 // - La largeur du <textarea> part de 0 : celle par défaut (20 caractères) élargissait tout le hero à 320 px.
 // - Accueil, écran peu haut : `::after` garde sous le champ la place du repère « Articles » (HomeScroll.astro), qui
 //   sinon recouvre les suggestions et prend leurs appuis. S'il y a plus de place que ça, rien ne bouge.
@@ -27,7 +29,7 @@ const sent = en ? 'Question sent. The chat is loading…' : 'Question envoyée. 
   .ask-q label{display:block;margin-bottom:1rem;color:var(--color-on-surface);font:500 1.35rem/1.3 var(--font-serif)}
   .ask-row{display:flex;max-width:40rem;margin:0 auto;border:1px solid var(--color-primary);background:var(--color-bg);text-align:left}
   .ask-row i{align-self:center;padding-left:1.1rem;color:var(--color-primary)}
-  .ask-row textarea{flex:1;box-sizing:border-box;width:0;height:3.375rem;padding:.95rem .9rem;border:0;resize:none;background:none;color:var(--color-on-surface);font:400 1rem/1.5 var(--font-sans)}
+  .ask-row textarea{flex:1;box-sizing:border-box;width:0;field-sizing:content;height:auto;min-height:3.375rem;max-height:6.375rem;padding:.95rem .9rem;border:0;resize:none;background:none;color:var(--color-on-surface);font:400 1rem/1.5 var(--font-sans)}
   .ask-row textarea::placeholder{color:var(--color-secondary);opacity:1}
   .ask-row button{position:relative;padding:0 1.25rem;border:0;background:var(--color-primary);color:#131313;font:600 .95rem var(--font-sans);cursor:pointer}
   .ask-row button:hover{background:var(--color-primary-dim)}
