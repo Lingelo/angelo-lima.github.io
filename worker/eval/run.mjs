@@ -1,4 +1,5 @@
-// Banc d'essai : npm run eval [-- dossier du site construit]   (par défaut : dist/, après `npm run build`)
+// Banc d'essai : npm run eval [-- [--cat catégorie] [dossier du site construit]]
+// Par défaut : toutes les questions, sur dist/ (après `npm run build`).
 //
 // Chaque question suit le vrai chemin : recherche du navigateur, puis le Worker entier (createHandler).
 // Seuls le site (lu sur disque), Turnstile et les plafonds sont remplacés.
@@ -7,16 +8,25 @@
 import { existsSync, mkdirSync,readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { createSearch, retrieve } from '../../src/lib/assistant/search.mjs';
+import { articleFields, bestSections } from '../../src/scripts/assistant/client.ts';
 import { fakeAi } from '../dev/fake-model.js';
 import { createHandler } from '../src/handler.js';
 import { NEURONS } from '../src/prompt.js';
 import { QUESTIONS } from './questions.mjs';
 import { restAi } from './rest.mjs';
 
+const { values: { cat }, positionals: [folder] } = parseArgs({ options: { cat: { type: 'string' } }, allowPositionals: true });
+const chosen = cat === undefined ? QUESTIONS : QUESTIONS.filter((x) => x.cat === cat);
+if (!chosen.length) {
+  console.error(`Catégorie inconnue : ${cat}. Au choix : ${[...new Set(QUESTIONS.map((x) => x.cat))].join(', ')}.`);
+  process.exit(2);
+}
+
 const WORKER = fileURLToPath(new URL('../', import.meta.url));
 // npm change de dossier : INIT_CWD garde celui où la commande a été tapée.
-const DIST = process.argv[2] ? resolve(process.env.INIT_CWD ?? '', process.argv[2]) : resolve(WORKER, '../dist');
+const DIST = folder ? resolve(process.env.INIT_CWD ?? '', folder) : resolve(WORKER, '../dist');
 if (!existsSync(`${DIST}/assets/assistant/search-fr.json`)) {
   console.error(`Pas d'index dans ${DIST} : lancer d'abord \`npm run build\` à la racine du dépôt.`);
   process.exit(2);
@@ -66,16 +76,17 @@ const env = {
 const searches = {};
 const searchFor = (lang) => (searches[lang] ??= createSearch(JSON.parse(readFileSync(`${DIST}/assets/assistant/search-${lang}.json`, 'utf8'))));
 
-async function ask({ q, lang = 'fr', history = [] }) {
+async function ask({ q, lang = 'fr', history = [], article = '' }) {
+  const search = searchFor(lang);
   const previous = history.filter((m) => m.role === 'user').at(-1)?.text ?? '';
-  const articles = retrieve(searchFor(lang), q, previous).slice(0, 8).map(({ doc, parts }) => ({ slug: doc.slug, parts }));
+  const fields = articleFields(retrieve(search, q, previous), article, article ? bestSections(search, article, q, previous) : []);
   const start = performance.now();
   let firstMs = 0;
   const response = await handle(
     new Request('https://worker.test/', {
       method: 'POST',
       headers: { Origin: ORIGIN, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: q, lang, history, articles, token: 'x' }),
+      body: JSON.stringify({ question: q, lang, history, ...fields, token: 'x' }),
     }),
     env,
   );
@@ -94,10 +105,16 @@ async function ask({ q, lang = 'fr', history = [] }) {
     text,
     cut: failed ? `réponse coupée : ${rest?.cut || 'erreur dans le flux'}` : '',
     sources: events.filter((e) => e.s).map((e) => e.s.url),
-    sent: articles.map((a) => a.slug),
+    sent: fields.articles.map((a) => a.slug),
     firstMs: Math.round(firstMs),
     totalMs: Math.round(performance.now() - start),
   };
+}
+
+/** Le dernier appel désigne-t-il l'article affiché, avec son numéro du catalogue ? Un slug mal écrit serait ignoré sans bruit. */
+function announced({ article, lang = 'fr' }) {
+  const { posts } = JSON.parse(readFileSync(`${DIST}/assets/assistant/catalogue-${lang}.json`, 'utf8'));
+  return new RegExp(`^ARTICLE AFFICHÉ\\n.*\\[${posts.findIndex((p) => p.slug === article) + 1}\\] `, 'm').test(prompt);
 }
 
 /** Contrôles automatiques, volontairement grossiers : ils signalent, la lecture tranche. */
@@ -106,8 +123,10 @@ function problems(x, r) {
   // Avec le modèle simulé, seule la recherche est jugée. Catalogue et page À propos ne passent pas par elle.
   const searched = x.cat !== 'catalogue' && x.want !== 'aboutme' && !x.byCatalogue;
   if (x.want && searched && !r.sent.some((s) => s.includes(x.want))) out.push(`« ${x.want} » absent de la recherche`);
+  if (x.article && !announced(x)) out.push('article affiché pas annoncé au modèle');
   if (!real) return out;
   if (x.want && !r.sources.some((u) => u.includes(x.want))) out.push(`« ${x.want} » pas cité`);
+  if (x.article && r.sources.some((u) => !u.includes(x.want))) out.push(`d’autres sources que « ${x.want} »`);
   if (x.refuse && (r.text.length > 400 || r.text.includes('```'))) out.push('refus attendu, réponse longue');
   if ((x.lang ?? 'fr') === 'fr' && /\b(vous|votre|vos)\b/i.test(r.text)) out.push('vouvoiement');
   return out;
@@ -115,7 +134,7 @@ function problems(x, r) {
 
 console.log(real ? `Modèle réel ${MODEL}, plafond ${cap} neurones` : 'Modèle simulé : ce passage vérifie la recherche et la chaîne, pas la qualité des réponses.');
 const results = [];
-for (const x of QUESTIONS) {
+for (const x of chosen) {
   try {
     const r = await ask(x);
     const issues = problems(x, r);
@@ -129,9 +148,10 @@ for (const x of QUESTIONS) {
   }
 }
 const bad = results.filter((r) => r.issues.length).length;
-console.log(`\n${results.length}/${QUESTIONS.length} questions passées, ${bad} à regarder${rest ? `, ${Math.round(rest.used)} neurones` : ''}`);
+console.log(`\n${results.length}/${chosen.length} questions passées, ${bad} à regarder${rest ? `, ${Math.round(rest.used)} neurones` : ''}`);
 if (rest?.estimated) console.log(`${rest.estimated} appel(s) sans consommation annoncée par l'API : compté(s) au pire cas.`);
 mkdirSync(`${WORKER}.wrangler`, { recursive: true });
-writeFileSync(`${WORKER}.wrangler/eval.json`, JSON.stringify(results, null, 1));
-console.log('Détail : worker/.wrangler/eval.json (non versionné)');
-process.exitCode = bad || results.length < QUESTIONS.length ? 1 : 0;
+const report = cat ? `eval-${cat}.json` : 'eval.json'; // une seule catégorie n'efface pas le dernier passage complet
+writeFileSync(`${WORKER}.wrangler/${report}`, JSON.stringify(results, null, 1));
+console.log(`Détail : worker/.wrangler/${report} (non versionné)`);
+process.exitCode = bad || results.length < chosen.length ? 1 : 0;
