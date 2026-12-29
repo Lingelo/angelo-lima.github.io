@@ -62,7 +62,7 @@ déclenche le cas correspondant. Aucun appel à Workers AI : `wrangler.dev.jsonc
 parce que wrangler l'enverrait au vrai service même en local.
 
 Deux contrôles se lancent à la main : `node test/concurrency.mjs` (flux et 25 requêtes simultanées sur le vrai workerd)
-et `node test/cpu.mjs` (temps CPU, Linux seulement).
+et `node test/cpu.mjs` (temps CPU, Linux seulement ; avec le chemin d'une autre copie du dépôt, il compare les deux).
 
 ## Mise en service
 
@@ -180,10 +180,24 @@ Dans ce cas, Workers AI refuse l'appel et le chat bascule sur la recherche, le t
 
 ## Limites connues
 
-- **CPU** : le plan gratuit accorde 10 ms par requête. Sur un Celeron N5105, le code du Worker prend 2 ms (médiane) et 25 ms à
-  sa toute première exécution. Avec la lecture des articles, le réseau et le compteur, compter environ 8 à 12 ms de plus que le
-  témoin sans code. Rien ne garantit donc de passer à froid : c'est à lire dans les métriques. Si des requêtes sont
-  coupées, le chat bascule sur la recherche. Premier levier : baisser le nombre d'articles envoyés par `panel.ts`.
+- **CPU** : le plan gratuit accorde 10 ms par requête. Mesuré chez Cloudflare le 29/12/2026, sur 14 questions et **avant** la
+  lecture groupée : médiane 30 ms, p99 70 ms, aucune coupée. La documentation tolère des dépassements peu fréquents, sans
+  chiffre, et annonce des coupures s'ils deviennent réguliers. Le chat basculerait alors sur la recherche.
+  - **Ce que la lecture groupée change**, en local (Celeron N5105, 225 tokens, fil principal de workerd, part incompressible
+    du réseau déduite) : le flux passe de 176 à 28 ms à 100 tokens par seconde, de 173 à 49 ms à 40 par seconde. Le gain vient
+    des réveils du Worker et de son réseau, presque pas du JavaScript : lui seul ne passe que de 2,3 à 1,5 ms, et un profil
+    dans l'isolat, aveugle à une partie des réveils, donne 8,7 ms avant comme après. **Si Cloudflare ne facture pas ces
+    réveils, le gain en ligne sera presque nul. À relire dans les métriques après le déploiement.**
+  - **Si les métriques ne bougent pas**, vérifier d'abord que le flux de Workers AI est bien natif en production. Il l'est dans
+    le code de workerd, ce n'est pas vérifié en ligne. Sinon `modelReader` lit token par token, sans rien signaler.
+  - **Ce qui reste** : avant l'appel au modèle, au moins 5 ms de JavaScript et d'appels à la plateforme sur la même machine,
+    20 ms à la première question d'une instance (bornes basses, au profileur). Rien n'y domine : le découpage des articles
+    prend 0,3 ms (1 ms la première fois), le précalculer au build ne changerait donc presque rien. À froid, les 10 ms restent
+    probablement dépassées.
+  - **Prochain levier** si des requêtes sont coupées : `GROUP_MS` et `GROUP_MAX` dans `src/answer.js` (moins de réveils, texte
+    plus saccadé), puis le plan payant.
+- **Texte retenu par la lecture groupée** : `readAtLeast` n'a pas de délai maximal. Si le modèle marque une pause, jusqu'à une
+  dizaine de tokens attendent la suite. Si la connexion se perd, ils ne s'affichent pas ; la coupure est signalée comme avant.
 - **100 000 requêtes par jour** pour tout le compte Workers. Un script peut les épuiser sans passer Turnstile : le chat
   bascule alors sur la recherche, et les autres Workers du compte s'arrêtent aussi jusqu'à minuit UTC.
 - Des visiteurs derrière la même adresse (entreprise, école) partagent les 15 questions.

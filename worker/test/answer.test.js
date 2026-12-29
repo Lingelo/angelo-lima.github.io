@@ -98,6 +98,69 @@ test('modèle simulé : même forme de fin que le vrai flux', async () => {
   assert.deepEqual(shape(await new Response(sseStream('Bonjour')).text()), shape(gemma('stop')));
 });
 
+test('erreur dans le même morceau que du texte : le texte sort, puis l’erreur, et rien de ce qui suit', async () => {
+  const raw = 'data: {"response":"Début [11]."}\n\ndata: {"error":"x"}\n\ndata: {"response":"suite"}\n\ndata: [DONE]\n\n';
+  const list = await events(new Response(answerStream(new Response(raw).body, SOURCES)));
+  assert.equal(textOf(list), 'Début [11].');
+  assert.deepEqual(list.at(-1), { error: 'model' });
+});
+
+/**
+ * Flux natif de workerd, simulé : `readAtLeast` attend `least` octets, ou la fin. `arrivals` : [ms, texte].
+ * L'horloge n'avance qu'à l'arrivée d'un morceau. Le vrai est vérifié dans workerd.test.js.
+ */
+function nativeStream(arrivals) {
+  const s = { now: 0, asked: [], getReader: () => reader };
+  const queue = arrivals.map(([at, text]) => ({ at, bytes: new TextEncoder().encode(text) }));
+  const reader = {
+    async readAtLeast(least, view) {
+      s.asked.push(least);
+      let size = 0;
+      while (queue.length && (size < least || queue[0].at <= s.now) && size + queue[0].bytes.length <= view.length) {
+        const { at, bytes } = queue.shift();
+        s.now = Math.max(s.now, at);
+        view.set(bytes, size);
+        size += bytes.length;
+      }
+      return { value: view.subarray(0, size), done: !size };
+    },
+    cancel: async () => {},
+  };
+  return s;
+}
+/** Un token toutes les `gap` ms, avec la taille d'un vrai morceau de Gemma. */
+const token = (content) => `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content } }], p: 'x'.repeat(390) })}\n\n`;
+const tokens = (n, gap, from = 0) => Array.from({ length: n }, (_, i) => [from + i * gap, token(`t${i} `)]);
+async function replay(arrivals) {
+  const upstream = nativeStream(arrivals);
+  const reader = answerStream(upstream, SOURCES, () => upstream.now).getReader();
+  const sent = [];
+  for (let r; !(r = await reader.read()).done; ) sent.push({ at: upstream.now, list: new TextDecoder().decode(r.value).trim().split('\n').map((l) => JSON.parse(l)) });
+  return { sent, asked: upstream.asked, text: textOf(sent.flatMap((x) => x.list)), last: sent.at(-1).list.at(-1) };
+}
+
+test('flux natif : le premier texte part à son arrivée, les suivants par groupes d’environ 100 ms', async () => {
+  for (const [gap, groups] of [[10, 40], [25, 80], [5, 40]]) {
+    const role = [0, token('')];
+    const n = 300;
+    const { sent, text, last } = await replay([role, ...tokens(n, gap, 500), [500 + n * gap, 'data: [DONE]\n\n']]);
+    assert.equal(sent[0].at, 500, 'premier texte jamais retenu');
+    assert.equal(text, Array.from({ length: n }, (_, i) => `t${i} `).join('').trimEnd());
+    assert.deepEqual(last, { done: true });
+    assert.ok(sent.length <= groups, `${gap} ms : ${sent.length} envois`);
+    const waits = sent.slice(1).map((x, i) => x.at - sent[i].at);
+    assert.ok(Math.max(...waits) <= 125, `${gap} ms : jusqu’à ${Math.max(...waits)} ms sans texte`);
+  }
+});
+
+test('flux natif : un modèle lent est relayé token par token, une rafale ne retient jamais plus d’une dizaine de tokens', async () => {
+  const slow = await replay([[0, token('')], ...tokens(10, 200, 500), [2500, 'data: [DONE]\n\n']]);
+  assert.equal(slow.sent.length, 11);
+  const burst = await replay([...tokens(40, 0), ...tokens(20, 150, 100), [3200, 'data: [DONE]\n\n']]);
+  assert.ok(Math.max(...burst.asked) <= 4096);
+  assert.deepEqual(burst.last, { done: true });
+});
+
 test('le visiteur part : le modèle est arrêté', async () => {
   let cancelled = false;
   const upstream = new ReadableStream({

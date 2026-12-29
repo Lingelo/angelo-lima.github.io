@@ -44,6 +44,7 @@ Hors périmètre : mémoire entre deux visites, statistiques d'usage, recherche 
 | Cache des articles | mémoire du Worker | la Cache API n'est pas annoncée comme active sur workers.dev | vide à chaque nouvelle instance |
 | Jeton anti-robot | un par question | pas de session à gérer ni à protéger | un appel de vérification par question |
 | Citations | filtrées dans le flux, côté Worker | un numéro inconnu n'atteint jamais la page | un `[` attend son `]` avant d'être affiché |
+| Lecture du modèle | par groupes d'environ 100 ms avec `readAtLeast`, propre à Cloudflare ; le premier texte part seul | un réveil du Worker par token coûtait plus de CPU que tout le reste (mesure locale) | jusqu'à une dizaine de tokens attendent si le modèle marque une pause, et manquent si la connexion se perd (la coupure est signalée) |
 | Question posée en fin d'article | l'article affiché part en tête, avec ses 3 meilleures sections (ou aucune), puis 2 autres articles | « combien ça coûte ? » ne contient aucun mot de l'article : la recherche seule l'oublie | moins de place pour les autres articles |
 | Article affiché annoncé au modèle | le navigateur envoie son slug (`reading`) ; la consigne le nomme juste avant la question, numéro et titre tirés du catalogue | envoyé en tête sans être annoncé, le modèle répondait « question trop vague » ou parlait d'un autre sujet | environ 400 tokens de moins pour les articles ; une question sur autre chose dépend du jugement du modèle |
 
