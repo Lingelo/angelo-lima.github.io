@@ -7,6 +7,7 @@ export class SseReader {
     this.rest = '';
     this.ended = false; // [DONE] reçu
     this.truncated = false; // arrêté par le plafond de tokens
+    this.failed = false; // erreur annoncée dans le flux : la suite est ignorée
   }
   /** @param {Uint8Array} [bytes] sans argument : fin du flux @returns {string} texte reçu */
   push(bytes) {
@@ -25,7 +26,8 @@ export class SseReader {
       } catch {
         continue;
       }
-      if (e.error || e.errors?.length) throw new Error('model stream error');
+      if (e.error || e.errors?.length) this.failed = true;
+      if (this.failed) break; // le texte qui précède l'erreur, lui, est rendu
       if (e.choices?.[0]?.finish_reason === 'length') this.truncated = true;
       // Deux formes selon le modèle ; le raisonnement (delta.reasoning…) est ignoré.
       text += e.choices?.[0]?.delta?.content ?? (typeof e.response === 'string' ? e.response : '');
@@ -132,12 +134,51 @@ export class AnswerFilter {
   }
 }
 
+const GROUP_MS = 100; // rythme visé pour le texte affiché
+const GROUP_MAX = 4096; // octets, une dizaine de tokens : le plus qu'une pause du modèle puisse retenir
+const VIEW = 16_384;
+
+/**
+ * Lecture du modèle par groupes de tokens. Il envoie un morceau par token, et chaque passage du réseau au JavaScript
+ * coûte bien plus de CPU que son contenu (README, « Limites connues »). `readAtLeast`, propre à Cloudflare, accumule
+ * sans réveiller le Worker : on lui demande ce que le modèle a produit en 100 ms au rythme de la lecture précédente.
+ * Ailleurs (tests, banc), ou si le flux n'est pas fait d'octets : un morceau à la fois.
+ */
+function modelReader(upstream, now) {
+  let reader;
+  try {
+    reader = upstream.getReader({ mode: 'byob' });
+  } catch {
+    // flux JavaScript ordinaire
+  }
+  if (!reader?.readAtLeast) {
+    reader?.releaseLock();
+    reader = upstream.getReader();
+    return { read: () => reader.read(), cancel: () => reader.cancel() };
+  }
+  let least = 1;
+  let last = now();
+  return {
+    /** @param {boolean} group faux tant qu'aucun texte n'est parti : le premier n'attend pas */
+    async read(group) {
+      const result = await reader.readAtLeast(group ? least : 1, new Uint8Array(VIEW));
+      const size = result.value?.length ?? 0;
+      const at = now();
+      // Au plus le double de la lecture précédente : deux tokens arrivés collés ne font pas croire à un modèle rapide.
+      least = Math.max(1, Math.min(GROUP_MAX, 2 * size, Math.round((size * GROUP_MS) / Math.max(1, at - last))));
+      last = at;
+      return result;
+    },
+    cancel: () => reader.cancel(),
+  };
+}
+
 /**
  * Flux NDJSON vers le navigateur : {s: source} avant sa première citation, {d: texte}, puis {done} ou {error}.
- * @param {ReadableStream<Uint8Array>} upstream @param {{ id: number }[]} sources
+ * @param {ReadableStream<Uint8Array>} upstream @param {{ id: number }[]} sources @param {() => number} [now]
  */
-export function answerStream(upstream, sources) {
-  const reader = upstream.getReader();
+export function answerStream(upstream, sources, now = Date.now) {
+  const reader = modelReader(upstream, now);
   const sse = new SseReader();
   const filter = new AnswerFilter(sources);
   const encoder = new TextEncoder();
@@ -148,11 +189,15 @@ export function answerStream(upstream, sources) {
       const send = (...events) => controller.enqueue(encoder.encode(events.map((e) => `${JSON.stringify(e)}\n`).join('')));
       try {
         for (;;) {
-          const { value, done } = await reader.read();
+          const { value, done } = await reader.read(written);
           const part = filter.push(sse.push(done ? undefined : value), done);
           const events = part.sources.map((s) => ({ s }));
           if (part.text) events.push({ d: part.text });
           if (part.text.trim()) written = true;
+          if (sse.failed) {
+            send(...events);
+            throw new Error('model stream error');
+          }
           if (done) {
             // Une réponse coupée n'est jamais annoncée comme complète.
             if (!sse.ended || sse.truncated) events.push({ error: 'model' });

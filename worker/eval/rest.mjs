@@ -29,12 +29,8 @@ export function restAi({ account, token, cap, rates, fetcher = fetch }) {
       if (!r.ok || !r.body) throw new Error(`API ${r.status} ${(await r.text()).slice(0, 300)}`);
       const sse = new SseReader();
       const watch = (bytes) => {
-        try {
-          sse.push(bytes);
-        } catch {
-          // erreur annoncée dans le flux : le Worker la voit aussi
-        }
-        ai.cut = sse.truncated ? `plafond de tokens atteint (${input.max_completion_tokens})` : sse.ended ? '' : 'flux fermé sans [DONE]';
+        sse.push(bytes);
+        ai.cut = sse.truncated ? `plafond de tokens atteint (${input.max_completion_tokens})` : sse.failed ? 'erreur annoncée dans le flux' : sse.ended ? '' : 'flux fermé sans [DONE]';
       };
       const decoder = new TextDecoder();
       let rest = '';
